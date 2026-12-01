@@ -53,13 +53,17 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
   }, [query.data]);
 
   // Newest story the reader has seen; anything above it after a refresh counts as "new".
+  // Set on first load; after that only when the reader goes to the top themselves (swipe, button, pull),
+  // so stories arriving while they read show up as "N new stories" instead of replacing their card.
   useEffect(() => {
-    if (items[0] && (topSeenId.current === null || index === 0)) topSeenId.current = items[0].id;
-  }, [items, index]);
+    if (items[0] && topSeenId.current === null) topSeenId.current = items[0].id;
+  }, [items]);
   // Keep the reader on the story they were reading when the list changes (refresh, new stories).
   // If that story is gone, go back to the newest one, so the screen is never left on an empty spot.
   useEffect(() => {
     if (!h || items.length === 0) return;
+    // Not swiped yet: the reader is on the first story they were shown.
+    if (currentId.current === null && topSeenId.current !== null) currentId.current = topSeenId.current;
     const id = currentId.current;
     const idx = id ? items.findIndex((x) => x.id === id) : 0;
     const target = idx >= 0 ? idx : 0;
@@ -99,6 +103,8 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     if (!h) return;
     const i = Math.max(0, Math.min(items.length, Math.round(e.nativeEvent.contentOffset.y / h)));
     currentId.current = items[i]?.id ?? currentId.current;
+    // Back at the top: the newest story has now been seen.
+    if (i === 0 && items[0]) topSeenId.current = items[0].id;
     if (i !== index) {
       setIndex(i);
       Haptics.selectionAsync().catch(() => {});
