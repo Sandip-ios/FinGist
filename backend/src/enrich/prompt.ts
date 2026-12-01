@@ -1,5 +1,5 @@
 import { IMAGE_TOPIC_IDS } from '../data/imageTopics';
-import { CATEGORIES, REGION_IMPACT, RELEVANCE, SENTIMENTS, type Story } from '../types';
+import { ALERT_LEVELS, CATEGORIES, REGION_IMPACT, RELEVANCE, SENTIMENTS, type Story } from '../types';
 
 export const SYSTEM_PROMPT = `You write news cards for FinGist, a financial news app for Indian and global retail investors.
 
@@ -18,6 +18,14 @@ For EACH story you receive (headline + short feed description), return:
 - relevance: how much this matters to stock-market investors: ${RELEVANCE.join(', ')}.
   high = market-wide move, major policy/rate decision, big results or deals of large listed companies.
   low = minor, local, routine or only loosely market-related.
+- alert_level: should a phone notification go out for this story? ${ALERT_LEVELS.join(', ')}.
+  major = an active investor would want to know within minutes: RBI/Fed/ECB rate decisions, Sensex/Nifty or a main US index
+    moving about 2% or more, a crash or circuit breaker, budget/tax/major policy or SEBI actions that hit a whole sector,
+    results, mega-deals, fraud, default or a big surprise at a very large listed company, a market-moving geopolitical shock.
+  notable = clearly important market news that is not urgent: market close summary, important company results or deals,
+    major economic data (inflation, GDP, forex reserves), important rule changes.
+  none = everything else, including explainers, analysis, opinion, previews, "why/how" pieces, listicles, small companies,
+    personal finance tips and routine updates. Most stories are none; use major rarely.
 - market_relevant: false if the story is not about markets, companies, economy, money or finance at all (e.g. sports, entertainment, lifestyle, horoscope).
 - region_impact: ${REGION_IMPACT.join(', ')}.
 - companies: listed companies the story is mainly about (max 4). symbol = official exchange ticker if you are confident, else null.
@@ -53,6 +61,7 @@ export const RESPONSE_SCHEMA = {
       category: { type: 'STRING', enum: [...CATEGORIES] },
       sentiment: { type: 'STRING', enum: [...SENTIMENTS] },
       relevance: { type: 'STRING', enum: [...RELEVANCE] },
+      alert_level: { type: 'STRING', enum: [...ALERT_LEVELS] },
       market_relevant: { type: 'BOOLEAN' },
       region_impact: { type: 'STRING', enum: [...REGION_IMPACT] },
       image_topic: { type: 'STRING', enum: [...IMAGE_TOPIC_IDS] },
@@ -69,6 +78,6 @@ export const RESPONSE_SCHEMA = {
         },
       },
     },
-    required: ['id', 'summary', 'category', 'sentiment', 'relevance', 'market_relevant', 'region_impact', 'companies'],
+    required: ['id', 'summary', 'category', 'sentiment', 'relevance', 'alert_level', 'market_relevant', 'region_impact', 'companies'],
   },
 } as const;

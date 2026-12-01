@@ -57,3 +57,13 @@ export async function sendTestAlert(token: string): Promise<TestAlertResult> {
   if (!res.ok) return { ok: false, stage: 'server', error: `HTTP ${res.status}` };
   return (await res.json()) as TestAlertResult;
 }
+
+export interface SuggestTerm { label: string; symbol: string | null }
+
+/** Company names for search suggestions (whole list; matched on the phone while typing). */
+export async function fetchSuggestions(signal?: AbortSignal): Promise<SuggestTerm[]> {
+  const res = await fetch(`${API_URL}/v1/suggest`, { signal, headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Server error (${res.status})`);
+  const { terms } = (await res.json()) as { terms: [string, string?][] };
+  return terms.map(([label, symbol]) => ({ label, symbol: symbol ?? null }));
+}

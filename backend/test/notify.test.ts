@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildMessage, eligible, withCounts } from '../src/notify/notify';
+import { buildMessage, eligible, isRepeat, notableGapMinutes } from '../src/notify/notify';
 import { inQuietHours, isExpoToken, istParts, sendPush } from '../src/notify/push';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,13 +22,13 @@ describe('time helpers', () => {
 describe('eligible', () => {
   it('matches region', () => {
     const ds = [dev({ token: 'a', region: 'all' }), dev({ token: 'b', region: 'india' }), dev({ token: 'c', region: 'global' })];
-    expect(eligible(ds, 'india', DAY_IST, 8).map((d) => d.token)).toEqual(['a', 'b']);
-    expect(eligible(ds, 'global', DAY_IST, 8).map((d) => d.token)).toEqual(['a', 'c']);
-    expect(eligible(ds, 'both', DAY_IST, 8).map((d) => d.token)).toEqual(['a', 'b', 'c']);
+    expect(eligible(ds, 'india', DAY_IST).map((d) => d.token)).toEqual(['a', 'b']);
+    expect(eligible(ds, 'global', DAY_IST).map((d) => d.token)).toEqual(['a', 'c']);
+    expect(eligible(ds, 'both', DAY_IST).map((d) => d.token)).toEqual(['a', 'b', 'c']);
   });
-  it('respects quiet hours and the daily limit', () => {
-    const ds = [dev({ token: 'quiet' }), dev({ token: 'night-owl', quiet_hours: 0 }), dev({ token: 'capped', quiet_hours: 0, sent_day: '2026-11-26', sent_count: 8 }), dev({ token: 'yesterday', quiet_hours: 0, sent_day: '2026-11-25', sent_count: 8 })];
-    expect(eligible(ds, 'india', NIGHT_IST, 8).map((d) => d.token)).toEqual(['night-owl', 'yesterday']);
+  it('respects quiet hours', () => {
+    const ds = [dev({ token: 'quiet' }), dev({ token: 'night-owl', quiet_hours: 0 })];
+    expect(eligible(ds, 'india', NIGHT_IST).map((d) => d.token)).toEqual(['night-owl']);
   });
 });
 
@@ -72,10 +72,29 @@ describe('sendTestPush', () => {
   });
 });
 
-describe('daily limit per audience', () => {
-  it('stops an audience at the cap without touching others', () => {
-    const ds = [dev({ token: 'in', region: 'india', quiet_hours: 0 }), dev({ token: 'gl', region: 'global', quiet_hours: 0 }), dev({ token: 'all', quiet_hours: 0 })];
-    const counted = withCounts(ds, new Map([['india', 8], ['all', 3]]), DAY_IST);
-    expect(eligible(counted, 'both', DAY_IST, 8).map((d) => d.token)).toEqual(['gl', 'all']);
+describe('alert pacing', () => {
+  it('spaces notable news out as the day fills up, and leaves room only for major news late', () => {
+    expect(notableGapMinutes(0)).toBe(30);
+    expect(notableGapMinutes(5)).toBe(60);
+    expect(notableGapMinutes(10)).toBe(120);
+    expect(notableGapMinutes(12)).toBeNull();
+  });
+
+  const c = (title: string, level: string, companies: string[] = []) => ({
+    id: 'x', title, summary: 's', category: null, region: 'india', region_impact: 'india', alert_level: level,
+    companies: JSON.stringify(companies.map((name) => ({ name }))),
+  });
+  const sent = (title: string, minsAgo: number, companies: string[] = []) => ({ title, notified_at: DAY_IST - minsAgo * 60_000, companies: JSON.stringify(companies.map((name) => ({ name }))) });
+
+  it('skips the same event reported with other words', () => {
+    const before = [sent('Adani Group targets Rs 2.2 lakh crore capex investment in FY27', 30, ['Adani Group'])];
+    expect(isRepeat(c('Adani Group plans 2.2 trillion capex in FY27, eyes airport business', 'notable', ['Adani Group']), before, DAY_IST)).toBe(true);
+    expect(isRepeat(c('RBI cuts repo rate by 25 basis points', 'major'), before, DAY_IST)).toBe(false);
+  });
+  it('lets major news about the same company through, but not another notable story within 3 hours', () => {
+    const before = [sent('Tata Motors Q2 profit rises 20%', 60, ['Tata Motors'])];
+    expect(isRepeat(c('Tata Motors shares crash 15% after JLR cyber attack', 'major', ['Tata Motors']), before, DAY_IST)).toBe(false);
+    expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), before, DAY_IST)).toBe(true);
+    expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), [sent('Tata Motors Q2 profit rises 20%', 240, ['Tata Motors'])], DAY_IST)).toBe(false);
   });
 });

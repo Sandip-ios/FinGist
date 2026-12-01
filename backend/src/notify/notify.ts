@@ -1,29 +1,68 @@
 import { categoryLabel } from '../data/labels';
 import { generateJson, type GeminiConfig } from '../enrich/gemini';
 import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
+import { jaccard, titleTokens } from '../ingest/dedupe';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
-  minGapMinutes: number; // at most one alert per this many minutes (for everyone)
-  dailyCap: number; // per phone, per Indian calendar day
   maxAgeMinutes: number; // only alert on fresh stories
 }
 
 const STATE_ID = '__notify';
+/** Today's number of alerts (all kinds) is kept under this audience key in alert_counts. */
+const TOTAL = 'total';
 
-interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null }
-interface Device { token: string; region: string; quiet_hours: number; sent_day: string | null; sent_count: number; morning?: number; market_open?: number; breaking?: number }
+interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null; companies?: string | null; alert_level?: string | null }
+interface Device { token: string; region: string; quiet_hours: number; morning?: number; market_open?: number; breaking?: number }
 
-/** Devices that want this story: region match, not in quiet hours, under today's limit. */
-export function eligible(devices: Device[], storyRegion: string, now: number, dailyCap: number): Device[] {
+/** Phones that want this story: region match and not in quiet hours. There is no fixed daily limit. */
+export function eligible(devices: Device[], storyRegion: string, now: number): Device[] {
   const quiet = inQuietHours(now);
-  const { day } = istParts(now);
   return devices.filter((d) => {
     if (d.region === 'india' && storyRegion === 'global') return false;
     if (d.region === 'global' && storyRegion === 'india') return false;
     if (quiet && d.quiet_hours) return false;
-    if (d.sent_day === day && d.sent_count >= dailyCap) return false;
     return true;
+  });
+}
+
+/**
+ * Pacing, so people get every important story without being flooded:
+ * - major news (rate decisions, market crashes, huge company events) goes out at once, any number per day,
+ *   only 10 minutes apart at the closest;
+ * - notable news is spaced further apart as the day fills up, and stops after 12 alerts in a day
+ *   (major news still comes through after that).
+ */
+export const MAJOR_GAP_MIN = 10;
+export function notableGapMinutes(sentToday: number): number | null {
+  if (sentToday < 4) return 30;
+  if (sentToday < 8) return 60;
+  if (sentToday < 12) return 120;
+  return null;
+}
+
+interface SentAlert { title: string; companies: string | null; notified_at: number }
+
+const companyNames = (json: string | null | undefined): string[] => {
+  try {
+    return (JSON.parse(json ?? '[]') as { name?: string }[]).map((c) => (c.name ?? '').toLowerCase()).filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Same event already alerted? Similar headline in the last 12 hours, or (for non-major news)
+ * an alert about the same company in the last 3 hours.
+ */
+export function isRepeat(c: Candidate, sent: SentAlert[], now: number): boolean {
+  const tokens = titleTokens(c.title);
+  const mine = companyNames(c.companies);
+  return sent.some((a) => {
+    if (jaccard(tokens, titleTokens(a.title)) >= 0.35) return true;
+    if (c.alert_level === 'major' || now - a.notified_at > 3 * 3_600_000) return false;
+    const theirs = companyNames(a.companies);
+    return mine.some((m) => theirs.includes(m));
   });
 }
 
@@ -40,29 +79,55 @@ export function buildMessage(token: string, c: Candidate): PushMessage {
   };
 }
 
-/** Sends at most one "breaking" alert per run: the newest high-relevance story not yet alerted. */
+/** Sends at most one news alert per run: the most urgent fresh story allowed by the pacing rules. */
 export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.now()) {
   const state = await db.prepare('SELECT last_fetch_at FROM source_state WHERE source_id = ?1').bind(STATE_ID).first<{ last_fetch_at: number }>();
-  if (state && now - state.last_fetch_at < cfg.minGapMinutes * 60_000) return { skipped: 'too soon' };
+  const sinceLast = (now - (state?.last_fetch_at ?? 0)) / 60_000;
+  if (sinceLast < MAJOR_GAP_MIN) return { skipped: 'too soon' };
 
-  const c = await db
+  const counts = await loadCounts(db, now);
+  const sentToday = counts.get(TOTAL) ?? 0;
+  const gap = notableGapMinutes(sentToday);
+  const notableAllowed = gap !== null && sinceLast >= gap;
+
+  // Stories enriched before alert levels existed count as notable when marked high relevance.
+  const { results: candidates } = await db
     .prepare(
-      `SELECT id, title, summary, category, region, region_impact FROM stories
-       WHERE status = 'ready' AND summary IS NOT NULL AND relevance = 'high' AND notified_at IS NULL AND published_at > ?1
-       ORDER BY published_at DESC LIMIT 1`,
+      `SELECT id, title, summary, category, region, region_impact, companies, COALESCE(alert_level, CASE WHEN relevance = 'high' THEN 'notable' END) AS alert_level
+       FROM stories
+       WHERE status = 'ready' AND summary IS NOT NULL AND notified_at IS NULL AND published_at > ?1
+         AND (alert_level = 'major' OR (published_at > ?2 AND (alert_level = 'notable' OR (alert_level IS NULL AND relevance = 'high'))))
+       ORDER BY CASE WHEN alert_level = 'major' THEN 0 ELSE 1 END, published_at DESC LIMIT 10`,
     )
-    .bind(now - cfg.maxAgeMinutes * 60_000)
-    .first<Candidate>();
-  if (!c) return { skipped: 'no new high-relevance story' };
+    .bind(now - cfg.maxAgeMinutes * 60_000, now - 60 * 60_000)
+    .all<Candidate>();
+  if (!candidates.length) return { skipped: 'no new important story' };
 
-  const all = withCounts((await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results, await loadCounts(db, now), now);
-  const targets = eligible(all, c.region_impact ?? c.region, now, cfg.dailyCap);
-  await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1').bind(c.id, now).run();
-  if (!targets.length) return { story: c.id, sent: 0, devices: all.length };
+  const { results: sent } = await db
+    .prepare('SELECT title, companies, notified_at FROM stories WHERE alert_sent = 1 AND notified_at > ?1')
+    .bind(now - 12 * 3_600_000)
+    .all<SentAlert>();
 
-  const result = await sendPush(targets.map((d) => buildMessage(d.token, c)));
+  let pick: Candidate | undefined;
+  const repeats: string[] = [];
+  for (const c of candidates) {
+    if (isRepeat(c, sent, now)) { repeats.push(c.id); continue; }
+    if (c.alert_level !== 'major' && !notableAllowed) continue; // may still go out later while fresh
+    pick = c;
+    break;
+  }
+  for (const id of repeats) await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1').bind(id, now).run();
+  if (!pick) return { skipped: notableAllowed ? 'only repeats' : `pacing (${sentToday} sent today)`, repeats: repeats.length };
+
+  const all = (await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results;
+  const targets = eligible(all, pick.region_impact ?? pick.region, now);
+  await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1').bind(pick.id, now).run();
+  if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
+
+  const result = await sendPush(targets.map((d) => buildMessage(d.token, pick)));
+  if (result.sent > 0) await db.prepare('UPDATE stories SET alert_sent = 1 WHERE id = ?1').bind(pick.id).run();
   await recordSends(db, targets, result.invalid, now);
-  return { story: c.id, targets: targets.length, sent: result.sent, removed: result.invalid.length, errors: result.errors.slice(0, 3) };
+  return { story: pick.id, level: pick.alert_level, targets: targets.length, sent: result.sent, sentToday: sentToday + 1, removed: result.invalid.length, errors: result.errors.slice(0, 3) };
 }
 
 /** Today's alert count per audience (all / india / global). Every phone in an audience gets the same alerts. */
@@ -71,16 +136,10 @@ async function loadCounts(db: D1Database, now: number): Promise<Map<string, numb
   return new Map(results.map((r) => [r.audience, r.count]));
 }
 
-/** Gives each phone its audience's count for today, so `eligible` can apply the daily limit. */
-export function withCounts(devices: Device[], counts: Map<string, number>, now: number): Device[] {
-  const { day } = istParts(now);
-  return devices.map((d) => ({ ...d, sent_day: day, sent_count: counts.get(d.region) ?? 0 }));
-}
-
 /** Updates the daily counters (one row per audience, not per phone), removes dead tokens and remembers the last alert time. */
 async function recordSends(db: D1Database, targets: Device[], invalid: string[], now: number) {
   const { day } = istParts(now);
-  const audiences = [...new Set(targets.filter((d) => !invalid.includes(d.token)).map((d) => d.region))];
+  const audiences = [TOTAL, ...new Set(targets.filter((d) => !invalid.includes(d.token)).map((d) => d.region))];
   for (const audience of audiences) {
     await db
       .prepare('INSERT INTO alert_counts (day, audience, count) VALUES (?1, ?2, 1) ON CONFLICT(day, audience) DO UPDATE SET count = count + 1')
@@ -104,15 +163,15 @@ async function recordSends(db: D1Database, targets: Device[], invalid: string[],
  * (~20 minutes after the NYSE open, Global and All phones). Each is sent at most once a day and
  * skipped if there is no fresh news for it.
  */
-export async function digestOnce(db: D1Database, gemini: GeminiConfig, dailyCap: number, now = Date.now()) {
+export async function digestOnce(db: D1Database, gemini: GeminiConfig, now = Date.now()) {
   const due = dueDigests(now);
   if (!due.length) return { skipped: 'not scheduled now' };
   const results: Record<string, unknown> = {};
-  for (const kind of due) results[kind] = await sendDigest(db, gemini, dailyCap, kind, now);
+  for (const kind of due) results[kind] = await sendDigest(db, gemini, kind, now);
   return results;
 }
 
-async function sendDigest(db: D1Database, gemini: GeminiConfig, dailyCap: number, kind: DigestKind, now: number) {
+async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind, now: number) {
   const day = digestDay(kind, now);
   const stateId = `__digest_${kind}`;
   const state = await db.prepare('SELECT last_error FROM source_state WHERE source_id = ?1').bind(stateId).first<{ last_error: string | null }>();
@@ -120,8 +179,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, dailyCap: number
 
   const column = kind === 'morning' ? 'morning' : 'market_open';
   const audiences = DIGEST_AUDIENCES[kind];
-  const counts = await loadCounts(db, now);
-  const devices = withCounts((await db.prepare(`SELECT token, region, quiet_hours FROM devices WHERE ${column} = 1`).all<Device>()).results, counts, now)
+  const devices = (await db.prepare(`SELECT token, region, quiet_hours FROM devices WHERE ${column} = 1`).all<Device>()).results
     .filter((d) => audiences.includes((d.region as Audience) ?? 'all'));
 
   // One note per audience for the morning mood; one shared note for the market opens.
@@ -140,7 +198,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, dailyCap: number
     if (stories.length < 2) { out[audience] = { skipped: 'not enough stories yet' }; continue; }
     anyStories = true;
     const body = await composeNote(gemini, kind, stories, audience);
-    const targets = eligible(group, 'both', now, dailyCap);
+    const targets = eligible(group, 'both', now);
     if (!targets.length) { out[audience] = { body, sent: 0 }; continue; }
     const msgs: PushMessage[] = targets.map((d) => ({ to: d.token, title: DIGEST_TITLES[kind], body, data: { type: kind }, sound: 'default', channelId: 'breaking', priority: 'high' }));
     const result = await sendPush(msgs);

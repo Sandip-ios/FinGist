@@ -5,13 +5,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchTrending, searchStories } from '../lib/api';
+import { fetchSuggestions, fetchTrending, searchStories } from '../lib/api';
+import { suggest, type Suggestion } from '../lib/suggest';
 import { useRecentSearches } from '../lib/recentSearches';
 import { timeAgo } from '../lib/time';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, useTheme, type Theme } from '../theme';
 import { TABS } from './FilterBar';
 import { StoryViewer } from './StoryViewer';
+import { SwipeToClose } from './SwipeToClose';
 
 const POPULAR = ['Nifty', 'Sensex', 'RBI', 'Gold', 'Crude oil', 'Rupee', 'IPO', 'Results', 'Fed', 'Inflation'];
 
@@ -23,6 +25,8 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [viewer, setViewer] = useState<{ start: number } | null>(null);
+  // True while the person is typing: shows suggestions under the search box.
+  const [typing, setTyping] = useState(false);
   const recent = useRecentSearches();
 
   // Opened from a company tag: search for it straight away (and close any open card).
@@ -40,6 +44,12 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
     return () => clearTimeout(id);
   }, [text]);
 
+  const companies = useQuery({ queryKey: ['suggest'], queryFn: ({ signal }) => fetchSuggestions(signal), enabled: visible, staleTime: 30 * 60_000 });
+  const suggestions = useMemo(
+    () => (typing ? suggest(text, companies.data ?? [], recent.recent) : []),
+    [typing, text, companies.data, recent.recent],
+  );
+
   const trending = useQuery({ queryKey: ['trending'], queryFn: ({ signal }) => fetchTrending(signal), enabled: visible, staleTime: 5 * 60_000 });
 
   const results = useInfiniteQuery({
@@ -53,6 +63,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   const items: Story[] = useMemo(() => results.data?.pages.flatMap((p) => p.items) ?? [], [results.data]);
 
   const runSearch = (v: string) => {
+    setTyping(false);
     setText(v);
     setQ(v.trim());
     recent.add(v);
@@ -60,6 +71,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   };
 
   const close = () => {
+    setTyping(false);
     setText('');
     setQ('');
     onClose();
@@ -80,14 +92,15 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   const searching = q.length >= 2;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={close}>
+      <SwipeToClose visible={visible} onClose={close}>
       <View style={[st.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={st.header}>
           <View style={st.inputWrap}>
             <Ionicons name="search" size={18} color={t.textMuted} />
             <TextInput
               value={text}
-              onChangeText={setText}
+              onChangeText={(v) => { setText(v); setTyping(true); }}
               onSubmitEditing={() => runSearch(text)}
               placeholder="Search news, companies, topics"
               placeholderTextColor={t.textMuted}
@@ -98,7 +111,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
               clearButtonMode="never"
             />
             {text.length > 0 && (
-              <Pressable onPress={() => { setText(''); setQ(''); }} hitSlop={8} accessibilityLabel="Clear search">
+              <Pressable onPress={() => { setText(''); setQ(''); setTyping(false); }} hitSlop={8} accessibilityLabel="Clear search">
                 <Ionicons name="close-circle" size={18} color={t.textMuted} />
               </Pressable>
             )}
@@ -108,8 +121,17 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
           </Pressable>
         </View>
 
+        {suggestions.length > 0 && (
+          <View style={st.suggestBox}>
+            {suggestions.map((sg, i) => (
+              <SuggestionRow key={sg.label} sg={sg} typed={text} last={i === suggestions.length - 1} t={t} onPress={() => runSearch(sg.label)} onFill={() => setText(`${sg.label} `)} />
+            ))}
+          </View>
+        )}
+
         {searching ? (
           <FlatList
+            onScrollBeginDrag={() => { setTyping(false); Keyboard.dismiss(); }}
             data={items}
             keyExtractor={(x) => x.id}
             keyboardShouldPersistTaps="handled"
@@ -207,14 +229,47 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
         )}
       </View>
 
+      </SwipeToClose>
       <StoryViewer stories={viewer ? items : null} start={viewer?.start ?? 0} title={`“${q}”`} onClose={() => setViewer(null)} />
     </Modal>
   );
 }
 
+const KIND_ICON: Record<Suggestion['kind'], keyof typeof Ionicons.glyphMap> = { recent: 'time-outline', company: 'business-outline', topic: 'trending-up' };
+
+/** One suggestion: the typed part in normal weight, the rest in bold (like most search apps). */
+function SuggestionRow({ sg, typed, last, t, onPress, onFill }: { sg: Suggestion; typed: string; last: boolean; t: Theme; onPress: () => void; onFill: () => void }) {
+  const q = typed.trim().toLowerCase();
+  const lower = sg.label.toLowerCase();
+  let at = lower.startsWith(q) ? 0 : lower.indexOf(` ${q}`) + 1;
+  if (at <= 0 && !lower.startsWith(q)) at = -1;
+  const parts = at >= 0 ? [sg.label.slice(0, at), sg.label.slice(at, at + q.length), sg.label.slice(at + q.length)] : ['', '', sg.label];
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [sug.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }, pressed && { backgroundColor: t.chip }]} accessibilityRole="button" accessibilityLabel={`Search ${sg.label}`}>
+      <Ionicons name={KIND_ICON[sg.kind]} size={17} color={t.textMuted} />
+      <Text style={[sug.text, { color: t.text }]} numberOfLines={1}>
+        <Text style={{ fontWeight: '800' }}>{parts[0]}</Text>
+        <Text style={{ fontWeight: '500' }}>{parts[1]}</Text>
+        <Text style={{ fontWeight: '800' }}>{parts[2]}</Text>
+      </Text>
+      {sg.symbol ? <Text style={[sug.sym, { color: t.textMuted }]}>{sg.symbol}</Text> : null}
+      <Pressable onPress={onFill} hitSlop={10} accessibilityLabel={`Use ${sg.label} in the search box`}>
+        <Ionicons name="arrow-up-outline" size={17} color={t.textMuted} style={{ transform: [{ rotate: '-45deg' }] }} />
+      </Pressable>
+    </Pressable>
+  );
+}
+
+const sug = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  text: { flex: 1, fontSize: 15.5 },
+  sym: { fontSize: 11.5, fontWeight: '700' },
+});
+
 const styles = (t: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: t.bg },
+    suggestBox: { marginHorizontal: 14, marginBottom: 6, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, overflow: 'hidden' },
     header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
     inputWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 12, height: 44, borderWidth: 1, borderColor: t.border },
     input: { flex: 1, color: t.text, fontSize: 16 },

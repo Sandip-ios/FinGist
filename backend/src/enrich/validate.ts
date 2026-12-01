@@ -1,8 +1,8 @@
 import { isImageTopic } from '../data/imageTopics';
 import { isKnownSymbol } from '../data/tickers';
 import {
-  CATEGORIES, REGION_IMPACT, RELEVANCE, SENTIMENTS,
-  type Category, type Company, type Enrichment, type RegionImpact, type Relevance, type Sentiment, type Story,
+  ALERT_LEVELS, CATEGORIES, REGION_IMPACT, RELEVANCE, SENTIMENTS,
+  type AlertLevel, type Category, type Company, type Enrichment, type RegionImpact, type Relevance, type Sentiment, type Story,
 } from '../types';
 
 export const MIN_WORDS = 25;
@@ -76,6 +76,8 @@ export function validateEnrichment(story: Story, raw: Record<string, unknown>): 
     category: pick<Category>(raw.category, CATEGORIES, 'other'),
     sentiment: pick<Sentiment>(raw.sentiment, SENTIMENTS, 'neutral'),
     relevance: pick<Relevance>(raw.relevance, RELEVANCE, 'low'),
+    // No alert for a story whose summary failed the checks (the alert text comes from it).
+    alertLevel: summary ? pick<AlertLevel>(raw.alert_level, ALERT_LEVELS, 'none') : 'none',
     regionImpact: pick<RegionImpact>(raw.region_impact, REGION_IMPACT, story.region === 'india' ? 'india' : 'global'),
     marketRelevant: raw.market_relevant !== false,
     companies,

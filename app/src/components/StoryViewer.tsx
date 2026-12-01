@@ -7,6 +7,7 @@ import { useTheme } from '../theme';
 import { NewsCard } from './NewsCard';
 import { StackedCard } from './StackedCard';
 import { StackedCell } from './StackedCell';
+import { SwipeToClose } from './SwipeToClose';
 
 /** Full-screen swipeable cards for a list of stories (search results, saved), starting at `start`. */
 export function StoryViewer({ stories, start, title, onClose }: { stories: Story[] | null; start: number; title: string; onClose: () => void }) {
@@ -15,7 +16,8 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
   const [h, setH] = useState(0);
   const scrollY = useRef(new Animated.Value(0)).current;
   return (
-    <Modal visible={!!stories} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={!!stories} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
+      <SwipeToClose visible={!!stories} onClose={onClose}>
       <View style={[s.root, { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={s.header}>
           <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Back">
@@ -50,6 +52,7 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
           )}
         </View>
       </View>
+      </SwipeToClose>
     </Modal>
   );
 }

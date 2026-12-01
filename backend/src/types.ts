@@ -60,6 +60,8 @@ export const SENTIMENTS = ['positive', 'negative', 'neutral', 'mixed'] as const;
 export type Sentiment = (typeof SENTIMENTS)[number];
 
 export const RELEVANCE = ['high', 'medium', 'low'] as const;
+export const ALERT_LEVELS = ['major', 'notable', 'none'] as const;
+export type AlertLevel = (typeof ALERT_LEVELS)[number];
 export type Relevance = (typeof RELEVANCE)[number];
 
 export const REGION_IMPACT = ['india', 'global', 'both'] as const;
@@ -77,6 +79,8 @@ export interface Enrichment {
   category: Category;
   sentiment: Sentiment;
   relevance: Relevance;
+  /** Push alert urgency: major = send at once, notable = send if alerts are not too frequent, none = no alert. */
+  alertLevel: AlertLevel;
   regionImpact: RegionImpact;
   marketRelevant: boolean;
   companies: Company[];

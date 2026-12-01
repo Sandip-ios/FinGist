@@ -13,7 +13,8 @@ import {
 } from './store/db';
 import { CATEGORIES } from './types';
 import type { Photo } from './enrich/photos';
-import { pruneOld } from './store/db';
+import { buildSuggestions, getKv, pruneOld, setKv } from './store/db';
+import { GLOBAL_SYMBOLS, NSE_SYMBOLS } from './data/tickers';
 
 export interface Env {
   DB: D1Database;
@@ -25,9 +26,7 @@ export interface Env {
   /** Minutes between photo refresh runs and topics per run (Unsplash demo keys allow 50 requests/hour). */
   IMAGE_REFRESH_EVERY_MIN?: string;
   IMAGE_TOPICS_PER_RUN?: string;
-  /** News alerts: minimum minutes between alerts, alerts per phone per day, max story age (minutes). */
-  NOTIFY_MIN_GAP_MIN?: string;
-  NOTIFY_DAILY_CAP?: string;
+  /** News alerts: only stories younger than this many minutes (major news; notable news: 60). */
   NOTIFY_MAX_AGE_MIN?: string;
   INTERNAL_KEY: string;
   /** Days of news kept in the database (older stories are deleted daily). */
@@ -128,6 +127,7 @@ export default {
       '/internal/notify',
       '/internal/digest',
       ...(pruneDue(states, now) ? ['/internal/prune'] : []),
+      ...(suggestDue(states, now) ? ['/internal/suggest'] : []),
     ];
     console.log(`cron: ${due.length} feeds due, ${batches} AI batches`);
     ctx.waitUntil(
@@ -149,9 +149,10 @@ export default {
       if (path === '/internal/enrich') return json(await enrichOnce(env));
       if (path === '/internal/images') return json(await refreshImages(env));
       if (path === '/internal/prune') return json(await prune(env));
+      if (path === '/internal/suggest') return json(await refreshSuggestions(env));
       if (path === '/internal/notify') return json(await notifyOnce(env.DB, notifyConfig(env)));
       // ?at=<ms> lets the owner test a scheduled note outside its time window.
-      if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), notifyConfig(env).dailyCap, Number(url.searchParams.get('at')) || Date.now()));
+      if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), Number(url.searchParams.get('at')) || Date.now()));
       return json({ error: 'not found' }, 404);
     }
 
@@ -240,6 +241,17 @@ export default {
       return json({ ok: true });
     }
 
+    // Search suggestions: the whole list (a few hundred names) so the app can suggest instantly while typing.
+    if (path === '/v1/suggest' && req.method === 'GET') {
+      return cached('suggest', 600, async () => {
+        let row = await getKv(env.DB, SUGGEST_KEY);
+        if (!row) { await refreshSuggestions(env); row = await getKv(env.DB, SUGGEST_KEY); }
+        return new Response(row?.value ?? '{"terms":[]}', {
+          headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=1800' },
+        });
+      });
+    }
+
     if (path === '/v1/trending' && req.method === 'GET') {
       return cached('trending', 300, async () => {
         const companies = await trendingCompanies(env.DB, Date.now() - 24 * 3_600_000);
@@ -279,9 +291,10 @@ async function runJob(env: Env, path: string): Promise<void> {
   const result =
     path === '/internal/enrich' ? await enrichOnce(env)
     : path === '/internal/notify' ? await notifyOnce(env.DB, notifyConfig(env))
-    : path === '/internal/digest' ? await digestOnce(env.DB, geminiConfig(env), notifyConfig(env).dailyCap)
+    : path === '/internal/digest' ? await digestOnce(env.DB, geminiConfig(env))
     : path === '/internal/images' ? await refreshImages(env)
     : path === '/internal/prune' ? await prune(env)
+    : path === '/internal/suggest' ? await refreshSuggestions(env)
     : await ingestOne(env, path.slice('/internal/ingest/'.length));
   console.log(path, '(inline)', JSON.stringify(result).slice(0, 200));
 }
@@ -349,11 +362,7 @@ function geminiConfig(env: Env) {
 }
 
 function notifyConfig(env: Env) {
-  return {
-    minGapMinutes: Number(env.NOTIFY_MIN_GAP_MIN) || 30,
-    dailyCap: Number(env.NOTIFY_DAILY_CAP) || 8,
-    maxAgeMinutes: Number(env.NOTIFY_MAX_AGE_MIN) || 90,
-  };
+  return { maxAgeMinutes: Number(env.NOTIFY_MAX_AGE_MIN) || 90 };
 }
 
 const PRUNE_STATE_ID = '__prune';
@@ -369,6 +378,22 @@ async function prune(env: Env) {
   const deleted = await pruneOld(env.DB, now - days * 86_400_000);
   await saveSourceState(env.DB, PRUNE_STATE_ID, now, { ok: true, newItems: deleted });
   return { deleted, keptDays: days };
+}
+
+const SUGGEST_KEY = 'suggest';
+const SUGGEST_STATE_ID = '__suggest';
+
+function suggestDue(states: Map<string, { last_fetch_at: number }>, now: number): boolean {
+  return now - (states.get(SUGGEST_STATE_ID)?.last_fetch_at ?? 0) >= 30 * 60_000 - 15_000;
+}
+
+/** Every 30 minutes: rebuild the company list used for search suggestions (one stored row). */
+async function refreshSuggestions(env: Env) {
+  const now = Date.now();
+  const terms = await buildSuggestions(env.DB, now - 30 * 86_400_000, { ...NSE_SYMBOLS, ...GLOBAL_SYMBOLS });
+  await setKv(env.DB, SUGGEST_KEY, JSON.stringify({ terms: terms.map((t) => (t.symbol ? [t.label, t.symbol] : [t.label])) }), now);
+  await saveSourceState(env.DB, SUGGEST_STATE_ID, now, { ok: true, newItems: terms.length });
+  return { terms: terms.length };
 }
 
 const IMAGES_STATE_ID = '__images';

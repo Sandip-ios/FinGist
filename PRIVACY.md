@@ -22,7 +22,7 @@ If you turn on news alerts, the app sends us:
 - your phone type (iOS or Android)
 - your alert settings (India, Global or All, and quiet hours)
 
-We also store how many alerts we sent you today, to keep to the daily limit. We use this information only to send you news alerts. When you turn alerts off in the app, we delete your push token. We also delete it automatically if Apple or Google tells us it is no longer valid (for example, after you delete the app).
+We use this information only to send you news alerts. When you turn alerts off in the app, we delete your push token. We also delete it automatically if Apple or Google tells us it is no longer valid (for example, after you delete the app).
 
 ## 3. Searching and reading news
 

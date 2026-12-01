@@ -217,7 +217,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
               )}
             </View>
             <Text style={st.note}>
-              {alerts.error ?? 'All alerts follow your All / India / Global choice. At most 8 a day; turn off any type at any time.'}
+              {alerts.error ?? 'All alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. Turn off any type at any time.'}
             </Text>
           </View>
 

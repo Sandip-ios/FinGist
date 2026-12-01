@@ -104,11 +104,11 @@ export async function saveEnrichment(db: D1Database, id: string, e: Enrichment, 
   await db
     .prepare(
       `UPDATE stories SET status = ?2, summary = ?3, category = ?4, sentiment = ?5, relevance = ?6, region_impact = ?7,
-         companies = ?8, flags = ?9, enriched_at = ?10, image_topic = ?11, error = NULL WHERE id = ?1`,
+         companies = ?8, flags = ?9, enriched_at = ?10, image_topic = ?11, alert_level = ?12, error = NULL WHERE id = ?1`,
     )
     .bind(
       id, e.marketRelevant ? 'ready' : 'rejected', e.summary, e.category, e.sentiment, e.relevance, e.regionImpact,
-      JSON.stringify(e.companies), JSON.stringify(e.flags), now, e.imageTopic,
+      JSON.stringify(e.companies), JSON.stringify(e.flags), now, e.imageTopic, e.alertLevel,
     )
     .run();
 }
@@ -306,4 +306,43 @@ export async function pruneOld(db: D1Database, cutoff: number): Promise<number> 
   const r = await db.prepare('DELETE FROM stories WHERE published_at < ?1').bind(cutoff).run();
   await db.prepare("DELETE FROM source_state WHERE source_id LIKE '\\_\\_test\\_%' ESCAPE '\\'").run();
   return r.meta.changes ?? 0;
+}
+
+export interface Suggestion { label: string; symbol: string | null; weight: number }
+
+/**
+ * Search suggestions: companies in the news over the last `since` period (most mentioned first),
+ * plus the large-cap list so well-known names are suggested even on a quiet day.
+ */
+export async function buildSuggestions(db: D1Database, since: number, seed: Record<string, string>): Promise<Suggestion[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT MIN(json_extract(c.value, '$.name')) AS name, MAX(json_extract(c.value, '$.symbol')) AS symbol, COUNT(*) AS n
+       FROM stories s, json_each(s.companies) c
+       WHERE s.published_at > ?1 AND s.status = 'ready' AND s.summary IS NOT NULL
+       GROUP BY lower(json_extract(c.value, '$.name')) ORDER BY n DESC LIMIT 400`,
+    )
+    .bind(since)
+    .all<{ name: string | null; symbol: string | null; n: number }>();
+  const out = new Map<string, Suggestion>();
+  for (const r of results) {
+    const label = (r.name ?? '').trim();
+    if (label.length >= 2 && label.length <= 60) out.set(label.toLowerCase(), { label, symbol: r.symbol ?? null, weight: r.n });
+  }
+  for (const [symbol, name] of Object.entries(seed)) {
+    if (/\(ADR\)/i.test(name)) continue;
+    const k = name.toLowerCase();
+    const have = out.get(k);
+    if (have) have.symbol ??= symbol;
+    else out.set(k, { label: name, symbol, weight: 0 });
+  }
+  return [...out.values()].sort((a, b) => b.weight - a.weight);
+}
+
+export async function getKv(db: D1Database, key: string): Promise<{ value: string; updated_at: number } | null> {
+  return db.prepare('SELECT value, updated_at FROM kv WHERE key = ?1').bind(key).first<{ value: string; updated_at: number }>();
+}
+
+export async function setKv(db: D1Database, key: string, value: string, now: number): Promise<void> {
+  await db.prepare('INSERT INTO kv (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = ?3').bind(key, value, now).run();
 }
