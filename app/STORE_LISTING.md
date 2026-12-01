@@ -119,22 +119,24 @@ finance,economy,ipo,earnings,invest,investing,equity,money,alerts,brief,headline
 
 ## 6. Screenshots
 
-Ready-made: `app/store-assets/FinGist-1.jpg` … `FinGist-5.jpg` (1290 × 2796, JPEG without transparency, accepted for the
-iPhone 6.9" slot). They are real app screens with real news from the day they were made.
-Upload them in this order:
+Ready-made: `app/store-assets/FinGist-1.jpg` … `FinGist-5.jpg` (1290 × 2796 JPEG, no transparency,
+accepted for the iPhone 6.9" slot). Made from real iPhone screenshots of the app. Upload in this order:
 
-| # | Caption | Screen |
+| # | Label · Headline | Screen |
 |---|---|---|
-| 1 | Stock market news in 60 words | A Markets card |
-| 2 | Follow your companies | ⭐ Following tab |
-| 3 | Market alerts on your terms | More → Notifications |
-| 4 | Find any company or topic | Search with suggestions |
-| 5 | Easy reading, day or night | Night theme |
+| 1 | STOCK MARKET NEWS · Market news in 60 words | Markets card |
+| 2 | FOLLOW COMPANIES · Follow the stocks you care about | ⭐ Following tab |
+| 3 | GLOBAL MARKETS · Dalal Street to Wall Street | Global tab, Night theme |
+| 4 | SMART SEARCH · Find any company fast | Search suggestions |
+| 5 | MARKET ALERTS · Alerts that matter | Notifications settings |
 
-The cards in these images show coloured banners instead of photos (photos could not be loaded where
-they were made). For even nicer images, take the same screens on your iPhone (Side button + Volume Up),
-put them in `app/store-assets/raw/` as raw1.png … raw5.png, and run `node app/store-assets/frame.js`
-(needs Playwright: `npx playwright install chromium` on your Mac). No iPad screenshots are needed.
+The first 3 screenshots show in search results, so they carry the main keywords
+(stock market news, follow stocks, global markets). Apple also reads text in screenshots.
+
+To remake them (e.g. with fresh news or full-resolution captures): put iPhone screenshots
+(Side button + Volume Up, sent to the Mac by AirDrop) in `app/store-assets/raw/` as raw1.png … raw5.png
+in the order above, then run `node app/store-assets/frame.js` (needs `npx playwright install chromium` once).
+Headlines and labels are at the top of `frame.js`. No iPad screenshots are needed.
 
 ## 7. App Review Information
 

@@ -1,38 +1,59 @@
-const { chromium } = require('playwright');
-const path = require('path');
-// Frames raw app screenshots (raw/raw1.png … raw5.png) into App Store images (1290 × 2796).
+// Frames real app screenshots (raw/raw1.png … raw5.png) into App Store images (1290 × 2796 JPEG).
 // Run: node app/store-assets/frame.js   (needs Playwright: npx playwright install chromium)
+// Best results: full-resolution iPhone screenshots (Side button + Volume Up), sent to your Mac by AirDrop.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
 const dir = path.join(__dirname, 'raw');
+
+// [screenshot, small label, headline (<em> = highlighted), subline]
 const slides = [
-  ['raw1.png', 'Stock market news<br>in 60 words', 'Indian and global markets. Swipe to read.'],
-  ['raw2.png', 'Follow your<br>companies', 'Their news in one tab, with alerts.'],
-  ['raw3.png', 'Market alerts<br>on your terms', 'Morning mood, market open, evening wrap.'],
-  ['raw4.png', 'Find any company<br>or topic', 'Smart suggestions as you type.'],
-  ['raw5.png', 'Easy reading,<br>day or night', 'Light, Night or Auto theme.'],
+  ['raw1.png', 'Stock market news', 'Market news<br>in <em>60 words</em>', 'Indian and global share market news,<br>made short and simple.'],
+  ['raw2.png', 'Follow companies', 'Follow the stocks<br><em>you care about</em>', 'Their news in one tab, with an alert<br>when something happens.'],
+  ['raw3.png', 'Global markets', 'Dalal Street to<br><em>Wall Street</em>', 'India and world markets in one app.<br>Light or Night theme.'],
+  ['raw4.png', 'Smart search', 'Find any<br><em>company</em> fast', 'Suggestions as you type for companies,<br>stock symbols and topics.'],
+  ['raw5.png', 'Market alerts', 'Alerts that<br><em>matter</em>', 'Morning mood, market open, evening wrap<br>and major news. You choose.'],
 ];
-const html = (img, h, s, i) => `<!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;width:1290px;height:2796px;overflow:hidden;font-family:Inter,'Helvetica Neue',Arial,sans-serif}
-.bg{position:absolute;inset:0;background:${i % 2 ? 'linear-gradient(160deg,#0b2a8f 0%,#01208e 45%,#0a1550 100%)' : 'linear-gradient(160deg,#1239b8 0%,#01208e 55%,#0a1550 100%)'}}
-.glow{position:absolute;width:1400px;height:1400px;border-radius:50%;background:radial-gradient(circle,rgba(132,204,22,.28),rgba(132,204,22,0) 60%);left:-300px;top:-520px}
-.cap{position:absolute;top:150px;left:0;right:0;text-align:center;color:#fff}
-.cap h1{font-size:118px;line-height:1.08;margin:0;font-weight:900;letter-spacing:-2px}
-.cap p{font-size:52px;margin:34px 0 0;color:#c9d6ff;font-weight:600}
-.cap .brand{display:inline-block;font-size:44px;font-weight:900;font-style:italic;color:#fff;margin-bottom:40px;letter-spacing:-.5px}
-.cap .brand b{color:#84cc16}
-.phone{position:absolute;left:50%;transform:translateX(-50%);top:820px;width:904px;height:1914px;border-radius:110px;background:#0b0f1e;padding:26px;box-sizing:border-box;box-shadow:0 60px 120px rgba(0,0,0,.45)}
-.screen{width:100%;height:100%;border-radius:86px;overflow:hidden;background:#fff}
+
+const img = (f) => `data:image/png;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+
+const html = ([shot, label, head, sub], i) => `<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1290px;height:2796px;overflow:hidden;font-family:'Inter Display',Inter,sans-serif;-webkit-font-smoothing:antialiased}
+.bg{position:absolute;inset:0;background:linear-gradient(175deg,#061a6b 0%,#04124f 42%,#020a2e 100%)}
+.orb{position:absolute;border-radius:50%;filter:blur(120px)}
+.o1{width:900px;height:900px;background:#84cc16;opacity:.22;left:${i % 2 ? 620 : -380}px;top:-360px}
+.o2{width:1100px;height:1100px;background:#2f6bff;opacity:.35;left:${i % 2 ? -500 : 520}px;top:1300px}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 2px,transparent 2px);background-size:46px 46px;mask-image:linear-gradient(180deg,#000 0%,transparent 38%)}
+.top{position:absolute;top:130px;left:0;right:0;text-align:center;color:#fff}
+.label{display:inline-flex;align-items:center;gap:14px;padding:16px 34px;border-radius:60px;background:rgba(132,204,22,.14);border:2px solid rgba(132,204,22,.45);color:#a3e635;font-size:36px;font-weight:700;letter-spacing:4px;text-transform:uppercase}
+.label i{width:14px;height:14px;border-radius:50%;background:#a3e635;box-shadow:0 0 18px #a3e635}
+h1{font-size:124px;line-height:1.04;font-weight:800;letter-spacing:-3.5px;margin:46px 60px 0}
+h1 em{font-style:normal;background:linear-gradient(90deg,#a3e635,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{font-size:48px;line-height:1.35;color:#b9c6f5;font-weight:500;margin:38px 0 0}
+.device{position:absolute;left:50%;transform:translateX(-50%);top:850px;width:980px;height:2105px;border-radius:146px;
+  background:linear-gradient(145deg,#4b5468,#1b2030 40%,#0d1018 60%,#3a4256);padding:14px;box-shadow:0 80px 160px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.08)}
+.bezel{width:100%;height:100%;border-radius:133px;background:#000;padding:24px;position:relative}
+.screen{width:100%;height:100%;border-radius:110px;overflow:hidden;background:#fff;position:relative}
 .screen img{width:100%;display:block}
-</style></head><body><div class="bg"></div><div class="glow"></div>
-<div class="cap"><div class="brand">Fin<b>Gist</b></div><h1>${h}</h1><p>${s}</p></div>
-<div class="phone"><div class="screen"><img src="data:image/png;base64,${require('fs').readFileSync(path.join(dir, img)).toString('base64')}"></div></div></body></html>`;
+.island{position:absolute;top:34px;left:50%;transform:translateX(-50%);width:250px;height:72px;border-radius:40px;background:#000;z-index:3}
+.btn{position:absolute;width:10px;border-radius:6px;background:#2a3142}
+.b1{left:-10px;top:330px;height:110px}.b2{left:-10px;top:480px;height:170px}.b3{left:-10px;top:680px;height:170px}.b4{right:-10px;top:520px;height:260px}
+.brand{position:absolute;bottom:0;left:0;right:0;height:10px}
+</style></head><body>
+<div class="bg"></div><div class="orb o1"></div><div class="orb o2"></div><div class="dots"></div>
+<div class="top"><div class="label"><i></i>${label}</div><h1>${head}</h1><p>${sub}</p></div>
+<div class="device"><span class="btn b1"></span><span class="btn b2"></span><span class="btn b3"></span><span class="btn b4"></span>
+<div class="bezel"><div class="island"></div><div class="screen"><img src="${img(shot)}"></div></div></div>
+</body></html>`;
+
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1290, height: 2796 }, deviceScaleFactor: 1 });
   for (let i = 0; i < slides.length; i++) {
-    const [img, h, s] = slides[i];
-    await p.setContent(html(img, h, s, i), { waitUntil: 'load' });
-    await p.waitForTimeout(300);
-    await p.screenshot({ path: path.join(__dirname, `FinGist-${i + 1}.jpg`), type: 'jpeg', quality: 92 });
+    await p.setContent(html(slides[i], i), { waitUntil: 'load' });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(__dirname, `FinGist-${i + 1}.jpg`), type: 'jpeg', quality: 93 });
   }
   await b.close();
 })();
