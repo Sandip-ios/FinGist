@@ -7,16 +7,19 @@ export type PagerHandle = { setPage: (p: number) => void; setPageWithoutAnimatio
 export interface PagerProps {
   children: React.ReactNode;
   initialPage?: number;
+  /** false: no swiping (pages change only from code). */
+  scrollEnabled?: boolean;
   onPageSelected: (page: number) => void;
 }
 
-export const Pager = forwardRef<PagerHandle, PagerProps>(function Pager({ children, initialPage = 0, onPageSelected }, ref) {
+export const Pager = forwardRef<PagerHandle, PagerProps>(function Pager({ children, initialPage = 0, scrollEnabled = true, onPageSelected }, ref) {
   return (
     <PagerView
       ref={ref as unknown as React.Ref<PagerView>}
       style={{ flex: 1 }}
       orientation="horizontal"
       initialPage={initialPage}
+      scrollEnabled={scrollEnabled}
       offscreenPageLimit={1}
       onPageSelected={(e) => onPageSelected(e.nativeEvent.position)}
     >

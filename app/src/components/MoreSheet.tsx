@@ -4,9 +4,10 @@ import * as WebBrowser from 'expo-web-browser';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAlerts } from '../lib/alerts';
 import { useFollows } from '../lib/follows';
+import { Pager, type PagerHandle } from './Pager';
 import { clearAppCache } from '../lib/cache';
 import { config } from '../lib/config';
 import type { RegionFilter } from '../lib/types';
@@ -103,6 +104,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   // Notification settings open as a second page inside More, so the main list stays short.
   const [page, setPage] = useState<'main' | 'alerts'>('main');
   useEffect(() => { if (!visible) setPage('main'); }, [visible]);
+  const pager = useRef<PagerHandle>(null);
 
   const sendTest = async () => {
     setTesting(true);
@@ -176,7 +178,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
       <View style={[st.container, { paddingBottom: insets.bottom }]}>
         <View style={st.header}>
           {page === 'alerts' ? (
-            <Pressable onPress={() => setPage('main')} hitSlop={12} style={st.back} accessibilityLabel="Back to More">
+            <Pressable onPress={() => pager.current?.setPage(0)} hitSlop={12} style={st.back} accessibilityLabel="Back to More">
               <Ionicons name="chevron-back" size={26} color={accent} />
               <Text style={st.h1}>Notifications</Text>
             </Pressable>
@@ -187,66 +189,9 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
             <Ionicons name="close-circle" size={30} color={t.textMuted} />
           </Pressable>
         </View>
-        {page === 'alerts' ? (
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
-          <View>
-            
-            <View style={st.group}>
-              <SettingRow
-                {...rt}
-                icon="notifications"
-                label="News alerts"
-                right={<Toggle value={alerts.prefs.enabled} disabled={alerts.busy} onChange={(v) => { void alerts.setEnabled(v); }} />}
-              />
-              {alerts.prefs.enabled && (
-                <>
-                  <View style={st.divider} />
-                  <View style={st.row}>
-                    <View style={[st.rowIcon, { backgroundColor: t.chip }]}><Ionicons name="earth" size={17} color={accent} /></View>
-                    <Text style={[st.rowLabel, { flex: 1 }]}>Alerts for</Text>
-                    <View style={st.segment}>
-                      {regionOptions.map((o) => {
-                        const active = alerts.prefs.region === o.id;
-                        return (
-                          <Pressable key={o.id} onPress={() => { void alerts.update({ region: o.id }); }} style={[st.segItem, active && { backgroundColor: accent }]}>
-                            <Text style={[st.segText, { color: active ? (t.isDark ? '#0b1222' : '#fff') : t.textMuted }]}>{o.label}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                  <View style={st.divider} />
-                  <SettingRow {...rt} icon="sunny" label="Morning market mood" sub={MORNING_SUB[alerts.prefs.region]} right={<Toggle value={alerts.prefs.morning} onChange={(v) => { void alerts.update({ morning: v }); }} />} />
-                  <View style={st.divider} />
-                  <SettingRow {...rt} icon="trending-up" label="Market open" sub={MARKET_OPEN_SUB[alerts.prefs.region]} right={<Toggle value={alerts.prefs.marketOpen} onChange={(v) => { void alerts.update({ marketOpen: v }); }} />} />
-                  <View style={st.divider} />
-                  {alerts.prefs.region !== 'global' && (
-                    <>
-                      <View style={st.divider} />
-                      <SettingRow {...rt} icon="partly-sunny" label="Evening wrap" sub="Weekdays about 3:50 pm, after NSE/BSE close" right={<Toggle value={alerts.prefs.evening} onChange={(v) => { void alerts.update({ evening: v }); }} />} />
-                    </>
-                  )}
-                  <View style={st.divider} />
-                  <SettingRow {...rt} icon="flash" label="Breaking news" sub="Major news at once, other important news spaced out" right={<Toggle value={alerts.prefs.breaking} onChange={(v) => { void alerts.update({ breaking: v }); }} />} />
-                  <View style={st.divider} />
-                  <SettingRow {...rt} icon="moon" label="Quiet hours" sub="No alerts from 10 pm to 7 am" right={<Toggle value={alerts.prefs.quietHours} onChange={(v) => { void alerts.update({ quietHours: v }); }} />} />
-                  {__DEV__ && (
-                    <>
-                      {/* Developer check only: never shown in Release / TestFlight / App Store builds. */}
-                      <View style={st.divider} />
-                      <SettingRow {...rt} icon="paper-plane" label={testing ? 'Sending test alert…' : 'Send test alert'} sub="Developer check: alerts reach this phone" onPress={testing ? undefined : sendTest} />
-                    </>
-                  )}
-                </>
-              )}
-            </View>
-            <Text style={st.note}>
-              {alerts.error ?? 'Alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. You always get news about the companies you follow.'}
-            </Text>
-          </View>
-
-          </ScrollView>
-        ) : (
+        {/* Notifications is a second page: open it from the row, go back with ‹ or by swiping right. */}
+        <Pager ref={pager} initialPage={0} scrollEnabled={page === 'alerts'} onPageSelected={(i) => setPage(i === 1 ? 'alerts' : 'main')}>
+          <View key="main" collapsable={false} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
           <View style={st.group}>
             <SettingRow
@@ -254,7 +199,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
               icon="notifications"
               label="Notifications"
               sub={alertsSummary}
-              onPress={() => setPage('alerts')}
+              onPress={() => { setPage('alerts'); pager.current?.setPage(1); }}
             />
           </View>
 
@@ -337,7 +282,68 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
           </View>
           <Text style={st.version}>FinGist {config.version}</Text>
         </ScrollView>
-        )}
+          </View>
+          <View key="alerts" collapsable={false} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
+          <View>
+            
+            <View style={st.group}>
+              <SettingRow
+                {...rt}
+                icon="notifications"
+                label="News alerts"
+                right={<Toggle value={alerts.prefs.enabled} disabled={alerts.busy} onChange={(v) => { void alerts.setEnabled(v); }} />}
+              />
+              {alerts.prefs.enabled && (
+                <>
+                  <View style={st.divider} />
+                  <View style={st.row}>
+                    <View style={[st.rowIcon, { backgroundColor: t.chip }]}><Ionicons name="earth" size={17} color={accent} /></View>
+                    <Text style={[st.rowLabel, { flex: 1 }]}>Alerts for</Text>
+                    <View style={st.segment}>
+                      {regionOptions.map((o) => {
+                        const active = alerts.prefs.region === o.id;
+                        return (
+                          <Pressable key={o.id} onPress={() => { void alerts.update({ region: o.id }); }} style={[st.segItem, active && { backgroundColor: accent }]}>
+                            <Text style={[st.segText, { color: active ? (t.isDark ? '#0b1222' : '#fff') : t.textMuted }]}>{o.label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="sunny" label="Morning market mood" sub={MORNING_SUB[alerts.prefs.region]} right={<Toggle value={alerts.prefs.morning} onChange={(v) => { void alerts.update({ morning: v }); }} />} />
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="trending-up" label="Market open" sub={MARKET_OPEN_SUB[alerts.prefs.region]} right={<Toggle value={alerts.prefs.marketOpen} onChange={(v) => { void alerts.update({ marketOpen: v }); }} />} />
+                  <View style={st.divider} />
+                  {alerts.prefs.region !== 'global' && (
+                    <>
+                      <View style={st.divider} />
+                      <SettingRow {...rt} icon="partly-sunny" label="Evening wrap" sub="Weekdays about 3:50 pm, after NSE/BSE close" right={<Toggle value={alerts.prefs.evening} onChange={(v) => { void alerts.update({ evening: v }); }} />} />
+                    </>
+                  )}
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="flash" label="Breaking news" sub="Major news at once, other important news spaced out" right={<Toggle value={alerts.prefs.breaking} onChange={(v) => { void alerts.update({ breaking: v }); }} />} />
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="moon" label="Quiet hours" sub="No alerts from 10 pm to 7 am" right={<Toggle value={alerts.prefs.quietHours} onChange={(v) => { void alerts.update({ quietHours: v }); }} />} />
+                  {__DEV__ && (
+                    <>
+                      {/* Developer check only: never shown in Release / TestFlight / App Store builds. */}
+                      <View style={st.divider} />
+                      <SettingRow {...rt} icon="paper-plane" label={testing ? 'Sending test alert…' : 'Send test alert'} sub="Developer check: alerts reach this phone" onPress={testing ? undefined : sendTest} />
+                    </>
+                  )}
+                </>
+              )}
+            </View>
+            <Text style={st.note}>
+              {alerts.error ?? 'Alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. You always get news about the companies you follow.'}
+            </Text>
+          </View>
+
+          </ScrollView>
+          </View>
+        </Pager>
       </View>
     </Modal>
   );

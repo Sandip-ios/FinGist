@@ -6,14 +6,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../lib/bookmarks';
 import { timeAgo } from '../lib/time';
 import { BRAND, categoryMeta, useTheme } from '../theme';
+import { SwipeToClose } from './SwipeToClose';
 
 export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { saved, remove } = useBookmarks();
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[s.container, { backgroundColor: t.bg, paddingBottom: insets.bottom }]}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
+      <SwipeToClose onClose={onClose}>
+      <View style={[s.container, { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={s.header}>
           <Text style={[s.h1, { color: t.text }]}>Saved</Text>
           <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
@@ -57,6 +59,7 @@ export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: ()
           }}
         />
       </View>
+      </SwipeToClose>
     </Modal>
   );
 }
