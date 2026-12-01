@@ -3,10 +3,10 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { PagerHandle, PagerProps } from './Pager';
 
 /** Browser preview only: horizontal paging ScrollView (react-native-pager-view has no web support). */
-export const Pager = forwardRef<PagerHandle, PagerProps>(function Pager({ children, onPageSelected }, ref) {
+export const Pager = forwardRef<PagerHandle, PagerProps>(function Pager({ children, initialPage = 0, onPageSelected }, ref) {
   const [w, setW] = useState(0);
   const sv = useRef<ScrollViewInstance>(null);
-  const last = useRef(0);
+  const last = useRef(initialPage);
   useImperativeHandle(ref, () => ({
     setPage: (p: number) => sv.current?.scrollTo({ x: p * w, animated: true }),
     setPageWithoutAnimation: (p: number) => sv.current?.scrollTo({ x: p * w, animated: false }),
@@ -17,6 +17,8 @@ export const Pager = forwardRef<PagerHandle, PagerProps>(function Pager({ childr
         <ScrollView
           ref={sv}
           horizontal
+          contentOffset={{ x: initialPage * w, y: 0 }}
+          onLayout={() => { if (initialPage) sv.current?.scrollTo({ x: initialPage * w, animated: false }); }}
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={64}
