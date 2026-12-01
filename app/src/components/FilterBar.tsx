@@ -33,6 +33,7 @@ export function FilterBar(props: { region: RegionFilter; tab: number; onRegion: 
   const region = REGIONS.find((r) => r.id === props.region)!;
   const regionRef = useTourRef('region');
   const tabsRef = useTourRef('tabs');
+  const followingRef = useTourRef('following');
 
   // Keep the previous tab fully visible (start at 0 for the first tabs).
   useEffect(() => {
@@ -60,6 +61,7 @@ export function FilterBar(props: { region: RegionFilter; tab: number; onRegion: 
           return (
             <Pressable
               key={c.id ?? 'top'}
+              ref={c.id === FOLLOWING_TAB ? followingRef : undefined}
               onLayout={(e) => { positions.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; }}
               onPress={() => { tap(); props.onTab(i); }}
               style={s.tab}

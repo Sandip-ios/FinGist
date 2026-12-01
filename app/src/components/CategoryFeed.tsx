@@ -65,6 +65,9 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     const target = idx >= 0 ? idx : 0;
     if (target !== index || idx < 0) {
       list.current?.scrollToOffset({ offset: target * h, animated: false });
+      // A jump without animation sends no scroll event, so tell the card animation where we are
+      // (otherwise the card shows half-faded, as if stuck mid-swipe).
+      scrollY.setValue(target * h);
       setIndex(target);
       currentId.current = items[target]?.id ?? null;
     }
@@ -190,7 +193,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
       {newCount > 0 && index > 0 && (
         <Pressable style={s.newPill} onPress={goTop}>
           <Ionicons name="arrow-up" size={14} color="#fff" />
-          <Text style={s.newPillText}>{newCount} new news</Text>
+          <Text style={s.newPillText}>{newCount === 1 ? '1 new story' : `${newCount} new stories`}</Text>
         </Pressable>
       )}
     </View>

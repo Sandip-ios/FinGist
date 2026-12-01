@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Story } from '../lib/types';
@@ -15,6 +15,10 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
   const insets = useSafeAreaInsets();
   const [h, setH] = useState(0);
   const scrollY = useRef(new Animated.Value(0)).current;
+  // Opening at a later story jumps there without a scroll event: start the card animation at that spot.
+  useEffect(() => {
+    if (stories && h > 0) scrollY.setValue(Math.min(start, stories.length - 1) * h);
+  }, [stories, start, h, scrollY]);
   return (
     <Modal visible={!!stories} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
       <SwipeToClose visible={!!stories} onClose={onClose}>
