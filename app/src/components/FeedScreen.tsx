@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../lib/bookmarks';
@@ -14,7 +14,8 @@ import { MoreSheet } from './MoreSheet';
 import { StoryViewer } from './StoryViewer';
 import { TourOverlay } from './TourOverlay';
 import { CategoryFeed } from './CategoryFeed';
-import { FilterBar, TABS } from './FilterBar';
+import { FilterBar, visibleTabs } from './FilterBar';
+import { useFollows } from '../lib/follows';
 import { Pager, type PagerHandle } from './Pager';
 import { SavedSheet } from './SavedSheet';
 import { SearchScreen } from './SearchScreen';
@@ -23,7 +24,13 @@ export function FeedScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [region, setRegion] = useState<RegionFilter>('all');
-  const [tab, setTab] = useState(0);
+  const follows = useFollows();
+  const hasFollows = follows.list.length > 0;
+  const tabs = useMemo(() => visibleTabs(hasFollows), [hasFollows]);
+  // The open tab is kept by id, so it stays the same when the Following tab appears or disappears.
+  const [tabId, setTabId] = useState<string | null>(null);
+  const tab = Math.max(0, tabs.findIndex((c) => c.id === tabId));
+  const setTab = useCallback((i: number) => setTabId(tabs[i]?.id ?? null), [tabs]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [alertStory, setAlertStory] = useState<Story[] | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -62,7 +69,10 @@ export function FeedScreen() {
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tourPending = useRef(false);
-  const searchRef = useTourRef('search');
+  const searchTourRef = useTourRef('search');
+  const followTourRef = useTourRef('following');
+  // Tour: with no companies followed yet, the "Follow your companies" tip points at Search.
+  const searchRef = useCallback((n: Parameters<typeof searchTourRef>[0]) => { searchTourRef(n); if (!hasFollows) followTourRef(n); }, [searchTourRef, followTourRef, hasFollows]);
   const savedRef = useTourRef('saved');
   const menuRef = useTourRef('menu');
 
@@ -76,6 +86,7 @@ export function FeedScreen() {
     setTab(i);
     pager.current?.setPage(i);
   };
+  const openTabById = (id: string | null) => selectTab(Math.max(0, tabs.findIndex((c) => c.id === id)));
 
   return (
     <OpenSearchContext.Provider value={openSearch}>
@@ -105,12 +116,12 @@ export function FeedScreen() {
         </View>
       </View>
 
-      <FilterBar region={region} tab={tab} onRegion={setRegion} onTab={selectTab} />
+      <FilterBar tabs={tabs} region={region} tab={tab} onRegion={setRegion} onTab={selectTab} />
 
       <View style={{ flex: 1, paddingBottom: insets.bottom }}>
         {/* Swipe left/right to change category; up/down for the next story. */}
-        <Pager key={resumeKey} ref={pager} initialPage={tab} onPageSelected={setTab}>
-          {TABS.map((c, i) => (
+        <Pager key={`${resumeKey}-${tabs.length}`} ref={pager} initialPage={tab} onPageSelected={setTab}>
+          {tabs.map((c, i) => (
             <View key={c.id ?? 'top'} collapsable={false} style={{ flex: 1 }}>
               {Math.abs(i - tab) <= 1 ? <CategoryFeed key={`${region}-${resumeKey}`} region={region} category={c.id} /> : null}
             </View>
@@ -135,7 +146,7 @@ export function FeedScreen() {
       <TourOverlay />
       <StoryViewer stories={alertStory} start={0} title="Breaking news" onClose={() => setAlertStory(null)} />
       <SavedSheet visible={savedOpen} onClose={() => setSavedOpen(false)} />
-      <SearchScreen visible={searchOpen} onClose={() => { setSearchOpen(false); setSearchQuery(undefined); }} onOpenTab={selectTab} initialQuery={searchQuery} />
+      <SearchScreen visible={searchOpen} onClose={() => { setSearchOpen(false); setSearchQuery(undefined); }} onOpenTab={openTabById} initialQuery={searchQuery} />
     </View>
     </OpenSearchContext.Provider>
   );

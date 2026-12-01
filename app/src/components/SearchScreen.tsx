@@ -20,7 +20,7 @@ import { SwipeToClose } from './SwipeToClose';
 const POPULAR = ['Nifty', 'Sensex', 'RBI', 'Gold', 'Crude oil', 'Rupee', 'IPO', 'Results', 'Fed', 'Inflation'];
 
 /** Search & Discover: search box, recent and popular searches, trending companies, topics. */
-export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { visible: boolean; onClose: () => void; onOpenTab: (tabIndex: number) => void; initialQuery?: { q: string; n: number } }) {
+export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { visible: boolean; onClose: () => void; onOpenTab: (tabId: string | null) => void; initialQuery?: { q: string; n: number } }) {
   const t = useTheme();
   const st = styles(t);
   const insets = useSafeAreaInsets();
@@ -256,7 +256,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
                   if (tab.id === FOLLOWING_TAB) return null;
                   const meta = tab.id ? categoryMeta(tab.id) : { label: 'Top stories', icon: 'flash' as const, colors: [BRAND.blue, BRAND.navy] as [string, string] };
                   return (
-                    <Pressable key={tab.id ?? 'top'} style={({ pressed }) => [st.tile, pressed && { transform: [{ scale: 0.97 }] }]} onPress={() => { close(); onOpenTab(i); }}>
+                    <Pressable key={tab.id ?? 'top'} style={({ pressed }) => [st.tile, pressed && { transform: [{ scale: 0.97 }] }]} onPress={() => { close(); onOpenTab(tab.id); }}>
                       <LinearGradient colors={meta.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tileBg}>
                         <Ionicons name={meta.icon} size={22} color="#fff" />
                         <Text style={st.tileText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{tab.label}</Text>

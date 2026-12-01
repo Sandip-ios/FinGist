@@ -19,7 +19,7 @@ export interface TourStep {
 
 export const TOUR_STEPS: TourStep[] = [
   { target: 'tabs', title: 'Pick a topic', text: 'Tap a category, or swipe the news left and right to move between Top stories, Markets, Stocks, Earnings and more.', pad: 4, radius: 12 },
-  { target: 'following', title: '⭐ Follow your companies', text: 'Follow companies like Tata Motors or IDFC First Bank. Their news collects in this tab, and you get an alert when something happens to them. Follow from Search or from this tab.', pad: 4, radius: 12 },
+  { target: 'following', title: '⭐ Follow your companies', text: 'Search for a company like Tata Motors or IDFC First Bank and tap ☆ Follow. Its news gets its own ⭐ Following tab, and you get an alert when something happens to it.', pad: 4, radius: 12 },
   { target: 'region', title: 'India, Global or both', text: 'Choose which markets you want to follow. You can change it any time.', pad: 6, radius: 20 },
   { target: 'card', title: 'One story, one card', text: 'Read the headline and a 60-word summary. Swipe up for the next story; on the first card, pull down to refresh.', pad: 0, radius: 26 },
   { target: 'readMore', title: 'Want the full story?', text: 'Open the original article from the publisher.', pad: 6, radius: 30 },

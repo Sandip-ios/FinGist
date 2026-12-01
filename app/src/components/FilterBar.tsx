@@ -16,14 +16,20 @@ const REGIONS: { id: RegionFilter; label: string; short: string; hint: string }[
 const TAB_CATEGORIES = ['markets', 'stocks', 'earnings', 'ipo', 'economy', 'policy', 'banking', 'commodities', 'corporate_action', 'global'];
 /** Special tab id: news about the companies the person follows. */
 export const FOLLOWING_TAB = '__following';
-export const TABS: { id: string | null; label: string }[] = [
+export type Tab = { id: string | null; label: string };
+export const TABS: Tab[] = [
   { id: null, label: 'Top stories' },
   { id: FOLLOWING_TAB, label: '⭐ Following' },
   ...TAB_CATEGORIES.map((id) => ({ id, label: CATEGORIES.find((c) => c.id === id)!.label })),
 ];
 
+/** Tabs shown in the feed: ⭐ Following appears only once the person follows a company. */
+export function visibleTabs(hasFollows: boolean): Tab[] {
+  return hasFollows ? TABS : TABS.filter((tb) => tb.id !== FOLLOWING_TAB);
+}
+
 /** Region menu button + scrollable category tabs with an underline on the active tab. */
-export function FilterBar(props: { region: RegionFilter; tab: number; onRegion: (r: RegionFilter) => void; onTab: (i: number) => void }) {
+export function FilterBar(props: { tabs: Tab[]; region: RegionFilter; tab: number; onRegion: (r: RegionFilter) => void; onTab: (i: number) => void }) {
   const t = useTheme();
   const tap = () => Haptics.selectionAsync().catch(() => {});
   const scroller = useRef<ScrollViewInstance>(null);
@@ -56,7 +62,7 @@ export function FilterBar(props: { region: RegionFilter; tab: number; onRegion: 
 
       <View ref={tabsRef} collapsable={false} style={{ flex: 1 }}>
       <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
-        {TABS.map((c, i) => {
+        {props.tabs.map((c, i) => {
           const active = props.tab === i;
           return (
             <Pressable
