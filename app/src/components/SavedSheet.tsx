@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../lib/bookmarks';
-import { timeAgo } from '../lib/time';
+import { TimeAgo } from './TimeAgo';
 import { BRAND, categoryMeta, useTheme } from '../theme';
 import { SwipeToClose } from './SwipeToClose';
 
@@ -49,7 +49,7 @@ export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: ()
                 )}
                 <View style={{ flex: 1 }}>
                   <Text style={[s.title, { color: t.text }]} numberOfLines={3}>{item.title}</Text>
-                  <Text style={[s.meta, { color: t.textMuted }]}>{item.source} · {timeAgo(item.publishedAt)}</Text>
+                  <Text style={[s.meta, { color: t.textMuted }]}>{item.source} · <TimeAgo ms={item.publishedAt} /></Text>
                 </View>
                 <Pressable onPress={() => remove(item.id)} hitSlop={10} accessibilityLabel="Remove from saved">
                   <Ionicons name="bookmark" size={22} color={t.isDark ? BRAND.lime : BRAND.navy} />

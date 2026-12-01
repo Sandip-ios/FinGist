@@ -9,7 +9,7 @@ import { fetchSuggestions, fetchTrending, searchStories } from '../lib/api';
 import { followKey } from '../lib/companyKey';
 import { TOPIC_TERMS, suggest, type Suggestion } from '../lib/suggest';
 import { useRecentSearches } from '../lib/recentSearches';
-import { timeAgo } from '../lib/time';
+import { TimeAgo } from './TimeAgo';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, useTheme, type Theme } from '../theme';
 import { FOLLOWING_TAB, TABS } from './FilterBar';
@@ -208,7 +208,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
                   )}
                   <View style={{ flex: 1 }}>
                     <Text style={st.rowTitle} numberOfLines={3}>{item.title}</Text>
-                    <Text style={st.rowMeta}>{cat.label} · {item.source} · {timeAgo(item.publishedAt)}</Text>
+                    <Text style={st.rowMeta}>{cat.label} · {item.source} · <TimeAgo ms={item.publishedAt} /></Text>
                   </View>
                 </Pressable>
               );

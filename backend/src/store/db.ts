@@ -105,7 +105,8 @@ export async function saveEnrichment(db: D1Database, id: string, e: Enrichment, 
   await db
     .prepare(
       `UPDATE stories SET status = ?2, summary = ?3, category = ?4, sentiment = ?5, relevance = ?6, region_impact = ?7,
-         companies = ?8, flags = ?9, enriched_at = ?10, image_topic = ?11, alert_level = ?12, error = NULL WHERE id = ?1`,
+         companies = ?8, flags = ?9, enriched_at = ?10, image_topic = ?11, alert_level = ?12, error = NULL,
+         feed_at = MIN(?10, published_at + 3600000) WHERE id = ?1`,
     )
     .bind(
       id, e.marketRelevant ? 'ready' : 'rejected', e.summary, e.category, e.sentiment, e.relevance, e.regionImpact,
@@ -142,14 +143,14 @@ export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<strin
   // Only complete cards: AI summary written and checked. New stories appear a few minutes after publication.
   const where = [`status = 'ready'`, `summary IS NOT NULL`, `COALESCE(relevance, 'medium') != 'low'`];
   const binds: (string | number)[] = [];
-  if (q.before) { binds.push(q.before); where.push(`published_at < ?${binds.length}`); }
+  if (q.before) { binds.push(q.before); where.push(`feed_at < ?${binds.length}`); }
   if (q.region) { binds.push(q.region); where.push(`(region = ?${binds.length} OR region_impact = ?${binds.length} OR region_impact = 'both')`); }
   if (q.category) { binds.push(q.category); where.push(`category = ?${binds.length}`); }
   binds.push(q.limit);
   const { results } = await db
     .prepare(
-      `SELECT id, source_name, url, title, summary, category, sentiment, relevance, region, region_impact, kind, companies, published_at, status, image_topic
-       FROM stories WHERE ${where.join(' AND ')} ORDER BY published_at DESC LIMIT ?${binds.length}`,
+      `SELECT id, source_name, url, title, summary, category, sentiment, relevance, region, region_impact, kind, companies, published_at, feed_at, status, image_topic
+       FROM stories WHERE ${where.join(' AND ')} ORDER BY feed_at DESC LIMIT ?${binds.length}`,
     )
     .bind(...binds)
     .all<Record<string, unknown>>();
@@ -173,6 +174,8 @@ function toCard(r: Record<string, unknown>, photos?: Map<string, Photo[]>) {
     kind: r.kind,
     companies: r.companies ? JSON.parse(r.companies as string) : [],
     publishedAt: r.published_at,
+    /** Position in the main feed (when the story became available); used for paging. */
+    feedAt: (r.feed_at as number | null | undefined) ?? r.published_at,
     image: photos ? imageFor(photos, r.id as string, r.image_topic as string | null, r.category as string | null) : null,
   };
 }

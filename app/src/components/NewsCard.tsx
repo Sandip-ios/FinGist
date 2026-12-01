@@ -8,7 +8,7 @@ import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, useWindowDime
 import { useBookmarks } from '../lib/bookmarks';
 import { useOpenSearch } from '../lib/openSearch';
 import { useTour } from '../lib/tour';
-import { timeAgo } from '../lib/time';
+import { TimeAgo } from './TimeAgo';
 import { useShareStory } from '../lib/shareStory';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, RELEVANCE, SENTIMENT, sourceColor, useTheme, type Theme } from '../theme';
@@ -106,7 +106,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
             </View>
             <Text style={s.source} numberOfLines={1}>{story.source}</Text>
             <Text style={s.dot}>•</Text>
-            <Text style={s.time}>{timeAgo(story.publishedAt)}</Text>
+            <Text style={s.time}><TimeAgo ms={story.publishedAt} /></Text>
           </View>
         </View>
 

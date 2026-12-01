@@ -175,7 +175,7 @@ export default {
         }, await photosFor(env));
         const last = items[items.length - 1];
         return json(
-          { items, nextBefore: items.length === limit && last ? last.publishedAt : null },
+          { items, nextBefore: items.length === limit && last ? last.feedAt : null },
           200,
           { 'cache-control': 'public, max-age=30' },
         );
