@@ -43,7 +43,8 @@ let followNames: string[] | undefined;
 
 const devicePrefs = (p: AlertPrefs) => ({
   region: p.region, quietHours: p.quietHours, morning: p.morning, marketOpen: p.marketOpen, breaking: p.breaking,
-  evening: p.evening, followAlerts: p.followAlerts, ...(followNames ? { follows: followNames } : {}),
+  // News about followed companies is always on: following a company is the request for its alerts.
+  evening: p.evening, followAlerts: true, ...(followNames ? { follows: followNames } : {}),
 });
 
 // Show alerts as banners even while the app is open.

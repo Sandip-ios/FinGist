@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAlerts } from '../lib/alerts';
 import { useFollows } from '../lib/follows';
 import { clearAppCache } from '../lib/cache';
@@ -100,6 +100,9 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   const { mode, setMode } = useThemeMode();
   const [testing, setTesting] = useState(false);
   const [clearing, setClearing] = useState(false);
+  // Notification settings open as a second page inside More, so the main list stays short.
+  const [page, setPage] = useState<'main' | 'alerts'>('main');
+  useEffect(() => { if (!visible) setPage('main'); }, [visible]);
 
   const sendTest = async () => {
     setTesting(true);
@@ -157,6 +160,10 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   };
 
   const rt = { t, st, accent };
+  const p = alerts.prefs;
+  const alertsSummary = !p.enabled
+    ? 'Off'
+    : `On · ${p.region === 'all' ? 'All markets' : p.region === 'india' ? 'India' : 'Global'}${p.quietHours ? ' · Quiet at night' : ''}`;
 
   const regionOptions: { id: RegionFilter; label: string }[] = [
     { id: 'all', label: 'All' },
@@ -168,14 +175,22 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <View style={[st.container, { paddingBottom: insets.bottom }]}>
         <View style={st.header}>
-          <Text style={st.h1}>More</Text>
+          {page === 'alerts' ? (
+            <Pressable onPress={() => setPage('main')} hitSlop={12} style={st.back} accessibilityLabel="Back to More">
+              <Ionicons name="chevron-back" size={26} color={accent} />
+              <Text style={st.h1}>Notifications</Text>
+            </Pressable>
+          ) : (
+            <Text style={st.h1}>More</Text>
+          )}
           <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
             <Ionicons name="close-circle" size={30} color={t.textMuted} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
+        {page === 'alerts' ? (
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
           <View>
-            <Text style={st.section}>News alerts</Text>
+            
             <View style={st.group}>
               <SettingRow
                 {...rt}
@@ -214,8 +229,6 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
                   <View style={st.divider} />
                   <SettingRow {...rt} icon="flash" label="Breaking news" sub="Major news at once, other important news spaced out" right={<Toggle value={alerts.prefs.breaking} onChange={(v) => { void alerts.update({ breaking: v }); }} />} />
                   <View style={st.divider} />
-                  <SettingRow {...rt} icon="star" label="Companies you follow" sub={follows.list.length ? `News about ${follows.list.length} ${follows.list.length === 1 ? 'company' : 'companies'}` : 'Follow companies from Search or the ⭐ Following tab'} right={<Toggle value={alerts.prefs.followAlerts} onChange={(v) => { void alerts.update({ followAlerts: v }); }} />} />
-                  <View style={st.divider} />
                   <SettingRow {...rt} icon="moon" label="Quiet hours" sub="No alerts from 10 pm to 7 am" right={<Toggle value={alerts.prefs.quietHours} onChange={(v) => { void alerts.update({ quietHours: v }); }} />} />
                   {__DEV__ && (
                     <>
@@ -228,8 +241,21 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
               )}
             </View>
             <Text style={st.note}>
-              {alerts.error ?? 'All alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. Turn off any type at any time.'}
+              {alerts.error ?? 'Alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. You always get news about the companies you follow.'}
             </Text>
+          </View>
+
+          </ScrollView>
+        ) : (
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
+          <View style={st.group}>
+            <SettingRow
+              {...rt}
+              icon="notifications"
+              label="Notifications"
+              sub={alertsSummary}
+              onPress={() => setPage('alerts')}
+            />
           </View>
 
           {follows.list.length > 0 && (
@@ -311,6 +337,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
           </View>
           <Text style={st.version}>FinGist {config.version}</Text>
         </ScrollView>
+        )}
       </View>
     </Modal>
   );
@@ -328,6 +355,7 @@ const styles = (t: Theme) =>
     rowLabel: { fontSize: 15.5, fontWeight: '600', color: t.text },
     rowSub: { fontSize: 12.5, color: t.textMuted, marginTop: 1 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.border, marginLeft: 58 },
+    back: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6 },
     note: { color: t.textMuted, fontSize: 12.5, marginTop: 8, marginLeft: 4 },
     followChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, maxWidth: '100%' },
     followChipText: { fontWeight: '700', fontSize: 13.5, flexShrink: 1 },
