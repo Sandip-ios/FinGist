@@ -31,7 +31,7 @@ export const SOURCES: Source[] = [
   // ---- India: official exchange filings & regulators ----
   { id: 'nse-announcements', name: 'NSE Announcements', url: 'https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml', region: 'india', kind: 'filing', pollMinutes: 3, enabled: false, note: 'NSE does not answer automated requests (timeout). Needs an official/permitted data route.' },
   { id: 'nse-results', name: 'NSE Financial Results', url: 'https://nsearchives.nseindia.com/content/RSS/Financial_Results.xml', region: 'india', kind: 'filing', pollMinutes: 5, enabled: false, note: 'NSE does not answer automated requests (timeout). Needs an official/permitted data route.' },
-  { id: 'rbi-press', name: 'RBI', url: 'https://www.rbi.org.in/pressreleases_rss.xml', region: 'india', kind: 'regulator', pollMinutes: 10, enabled: true },
+  { id: 'rbi-press', name: 'RBI', url: 'https://www.rbi.org.in/pressreleases_rss.xml', region: 'india', kind: 'regulator', pollMinutes: 4, enabled: true },
   { id: 'rbi-notifications', name: 'RBI', url: 'https://www.rbi.org.in/notifications_rss.xml', region: 'india', kind: 'regulator', pollMinutes: 15, enabled: true },
   { id: 'sebi', name: 'SEBI', url: 'https://www.sebi.gov.in/sebirss.xml', region: 'india', kind: 'regulator', pollMinutes: 15, enabled: true },
 
@@ -42,7 +42,7 @@ export const SOURCES: Source[] = [
   { id: 'mw-bulletins', name: 'MarketWatch', url: 'https://feeds.content.dowjones.io/public/rss/mw_bulletins', region: 'global', kind: 'news', pollMinutes: 3, enabled: true },
   { id: 'mw-pulse', name: 'MarketWatch', url: 'https://feeds.content.dowjones.io/public/rss/mw_marketpulse', region: 'global', kind: 'news', pollMinutes: 3, enabled: false, note: 'Feed no longer updated (last item mid-2025).' },
   { id: 'yahoo-finance', name: 'Yahoo Finance', url: 'https://finance.yahoo.com/news/rssindex', region: 'global', kind: 'news', pollMinutes: 3, enabled: false, note: 'Feed removed by Yahoo (HTTP 404).' },
-  { id: 'fed-press', name: 'US Federal Reserve', url: 'https://www.federalreserve.gov/feeds/press_all.xml', region: 'global', kind: 'regulator', pollMinutes: 10, enabled: true },
+  { id: 'fed-press', name: 'US Federal Reserve', url: 'https://www.federalreserve.gov/feeds/press_all.xml', region: 'global', kind: 'regulator', pollMinutes: 4, enabled: true },
 
   // BSE has no stable public RSS for corporate announcements; its JSON endpoint
   // needs special headers and parsing. Planned for a later phase.

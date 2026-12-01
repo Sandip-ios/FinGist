@@ -68,9 +68,10 @@ export function isRepeat(c: Candidate, sent: SentAlert[], now: number): boolean 
 
 export function buildMessage(token: string, c: Candidate): PushMessage {
   const body = c.summary.split(/(?<=[.!?])\s+/)[0] ?? c.summary;
+  const title = c.alert_level === 'major' ? `🔴 ${c.title}` : c.title;
   return {
     to: token,
-    title: c.title.length > 110 ? `${c.title.slice(0, 107)}…` : c.title,
+    title: title.length > 110 ? `${title.slice(0, 107)}…` : title,
     body: `${categoryLabel(c.category)} · ${body.length > 140 ? `${body.slice(0, 137)}…` : body}`,
     data: { storyId: c.id },
     sound: 'default',
@@ -119,9 +120,19 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   for (const id of repeats) await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1').bind(id, now).run();
   if (!pick) return { skipped: notableAllowed ? 'only repeats' : `pacing (${sentToday} sent today)`, repeats: repeats.length };
 
+  // Claim the story and the time slot in one step, so two jobs running at the same moment never both send.
+  const minGap = pick.alert_level === 'major' ? MAJOR_GAP_MIN : (gap ?? MAJOR_GAP_MIN);
+  const slot = await db
+    .prepare(`INSERT INTO source_state (source_id, last_fetch_at) VALUES (?1, ?2)
+              ON CONFLICT(source_id) DO UPDATE SET last_fetch_at = ?2 WHERE source_state.last_fetch_at <= ?3`)
+    .bind(STATE_ID, now, now - minGap * 60_000)
+    .run();
+  if (!slot.meta.changes) return { skipped: 'another job is sending' };
+  const claimed = await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1 AND notified_at IS NULL').bind(pick.id, now).run();
+  if (!claimed.meta.changes) return { skipped: 'already sent by another job' };
+
   const all = (await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results;
   const targets = eligible(all, pick.region_impact ?? pick.region, now);
-  await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1').bind(pick.id, now).run();
   if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
 
   const result = await sendPush(targets.map((d) => buildMessage(d.token, pick)));

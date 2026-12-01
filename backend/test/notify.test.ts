@@ -37,6 +37,10 @@ describe('messages', () => {
     const m = buildMessage('T', { id: 's1', title: 'RBI keeps repo rate at 5.5%', summary: 'The RBI kept rates unchanged. It also cut CRR.', category: 'policy', region: 'india', region_impact: 'india' });
     expect(m).toMatchObject({ to: 'T', title: 'RBI keeps repo rate at 5.5%', body: 'Policy & RBI · The RBI kept rates unchanged.', data: { storyId: 's1' }, channelId: 'breaking' });
   });
+  it('marks major news', () => {
+    const m = buildMessage('T', { id: 's2', title: 'RBI cuts repo rate', summary: 'Cut.', category: 'policy', region: 'india', region_impact: 'india', alert_level: 'major' });
+    expect(m.title).toBe('🔴 RBI cuts repo rate');
+  });
   it('validates Expo tokens', () => {
     expect(isExpoToken('ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]')).toBe(true);
     expect(isExpoToken('hello')).toBe(false);

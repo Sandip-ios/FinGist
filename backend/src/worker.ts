@@ -324,14 +324,16 @@ async function ingestOne(env: Env, sourceId: string) {
   }
   await saveSourceState(env.DB, source.id, now, { ok: true, etag: r.fetch.etag, lastModified: r.fetch.lastModified, newItems: inserted });
   // Summarize new stories straight away instead of waiting for the next cron run (saves up to 2 minutes).
-  const enriched = inserted > 0 ? await enrichOnce(env).catch((e) => ({ error: String((e as Error).message) })) : undefined;
-  return { source: source.id, status: r.fetch.status, parsed: r.parsed, inserted, stale: r.stale, routine: r.routine, enriched };
+  const enriched = inserted > 0 ? await enrichOnce(env).catch((e) => ({ error: String((e as Error).message), major: 0 })) : undefined;
+  // Major news: send the alert right now instead of waiting for the next scheduled check.
+  const alert = enriched && 'major' in enriched && enriched.major ? await notifyOnce(env.DB, notifyConfig(env)).catch((e) => ({ error: String((e as Error).message) })) : undefined;
+  return { source: source.id, status: r.fetch.status, parsed: r.parsed, inserted, stale: r.stale, routine: r.routine, enriched, alert };
 }
 
 async function enrichOnce(env: Env) {
   const now = Date.now();
   const leased = await leasePending(env.DB, now, Number(env.ENRICH_BATCH_SIZE) || 8);
-  if (!leased.length) return { enriched: 0 };
+  if (!leased.length) return { enriched: 0, major: 0 };
   const attempts = new Map(leased.map((l) => [l.story.id, l.attempts]));
   try {
     const stories = leased.map((l) => l.story);
@@ -344,16 +346,21 @@ async function enrichOnce(env: Env) {
       out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_FALLBACK_MODEL }, stories);
     }
     let ok = 0;
+    let major = 0;
     for (const o of out) {
-      if (o.enrichment) { await saveEnrichment(env.DB, o.story.id, o.enrichment, now); ok++; }
+      if (o.enrichment) {
+        await saveEnrichment(env.DB, o.story.id, o.enrichment, now);
+        ok++;
+        if (o.enrichment.alertLevel === 'major' && o.enrichment.marketRelevant) major++;
+      }
       else await markFailed(env.DB, o.story.id, o.error ?? 'unknown', attempts.get(o.story.id) ?? 1);
     }
-    return { enriched: ok, failed: out.length - ok };
+    return { enriched: ok, failed: out.length - ok, major };
   } catch (e) {
     // On rate limit / overload, release without counting it as a failed attempt.
     if (e instanceof RateLimitError || e instanceof TransientError) await releaseLease(env.DB, leased.map((l) => l.story.id));
     else for (const l of leased) await markFailed(env.DB, l.story.id, String((e as Error).message), l.attempts);
-    return { enriched: 0, error: String((e as Error).message) };
+    return { enriched: 0, major: 0, error: String((e as Error).message) };
   }
 }
 
