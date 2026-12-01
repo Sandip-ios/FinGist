@@ -1,8 +1,10 @@
-import { followKey } from '../data/companyKey';
+import { companyWords, followKey } from '../data/companyKey';
 import { inQuietHours, sendPush, type PushMessage } from './push';
 
-/** At most one alert per followed company per phone in this many hours. */
+/** Usually at most one alert per followed company per phone in this many hours… */
 export const FOLLOW_GAP_HOURS = 4;
+/** …but a big event about it (major alert level or high relevance) only needs this gap, so it is never held back. */
+export const FOLLOW_URGENT_GAP_MIN = 15;
 export const MAX_FOLLOWS = 50;
 
 /** Cleans the list a phone sends into follow keys (see companyKey.ts): no duplicates, at most 50. */
@@ -40,7 +42,7 @@ export const companyNames = (json: string | null | undefined): { key: string; la
   }
 };
 
-interface FollowStory { id: string; title: string; summary: string; category: string | null; companies: string | null; alert_sent: number }
+interface FollowStory { id: string; title: string; summary: string; category: string | null; companies: string | null; alert_sent: number; relevance?: string | null; alert_level?: string | null }
 interface Follower { token: string; name: string; last_alert_at: number; quiet_hours: number; breaking: number }
 
 export function buildFollowMessage(token: string, s: FollowStory, company: string): PushMessage {
@@ -57,13 +59,32 @@ export function buildFollowMessage(token: string, s: FollowStory, company: strin
   };
 }
 
-/** Which followers of a story should get it now: one alert per phone, not too soon after the last one about that company. */
-export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'alert_sent'>, now: number): Follower[] {
+export const isUrgent = (s: Pick<FollowStory, 'relevance' | 'alert_level'>) => s.alert_level === 'major' || s.relevance === 'high';
+
+/**
+ * Company keys a story is about: its tagged companies (the main subject) plus company names that
+ * appear in the headline (e.g. "Axis Bank, HDFC Bank lead the rally" names both, even if only one is tagged).
+ */
+export function storyKeys(s: Pick<FollowStory, 'title' | 'companies'>): { main: Map<string, string>; mentioned: Set<string> } {
+  const main = new Map(companyNames(s.companies).map((c) => [c.key, c.label]));
+  const words = companyWords(s.title);
+  const mentioned = new Set<string>();
+  for (let i = 0; i < words.length; i++) {
+    mentioned.add(words[i]!);
+    if (i + 1 < words.length) mentioned.add(`${words[i]} ${words[i + 1]}`);
+  }
+  for (const k of main.keys()) mentioned.delete(k);
+  return { main, mentioned };
+}
+
+/** Which followers of a story should get it now: one alert per phone, spaced per company unless the news is big. */
+export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'alert_sent' | 'relevance' | 'alert_level'>, now: number): Follower[] {
   const quiet = inQuietHours(now);
   const seen = new Set<string>();
+  const gap = isUrgent(story) ? FOLLOW_URGENT_GAP_MIN * 60_000 : FOLLOW_GAP_HOURS * 3_600_000;
   return followers.filter((f) => {
     if (seen.has(f.token)) return false;
-    if (now - f.last_alert_at < FOLLOW_GAP_HOURS * 3_600_000) return false;
+    if (now - f.last_alert_at < gap) return false;
     if (quiet && f.quiet_hours) return false;
     // Already sent to everyone as a news alert: don't send it twice.
     if (story.alert_sent && f.breaking) return false;
@@ -73,37 +94,42 @@ export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'a
 }
 
 /**
- * Alerts for followed companies: every new, summarized story about a company someone follows
- * (low-relevance stories skipped), at most one per company per phone every 4 hours.
+ * Alerts for followed companies. Every new story about a followed company is checked, whatever its
+ * general relevance (a small company's news matters to the people who follow it):
+ * - the company is the story's main subject: alert;
+ * - the company is only named in the headline: alert unless the story is low relevance.
+ * Usually one alert per company per phone every 4 hours, but big news about it always goes out.
  */
 export async function followOnce(db: D1Database, now = Date.now()) {
   const { results: stories } = await db
     .prepare(
-      `SELECT id, title, summary, category, companies, alert_sent FROM stories
+      `SELECT id, title, summary, category, companies, alert_sent, relevance, alert_level FROM stories
        WHERE status = 'ready' AND summary IS NOT NULL AND follow_done = 0 AND published_at > ?1
-         AND companies IS NOT NULL AND companies != '[]' AND COALESCE(relevance, 'medium') != 'low'
-       ORDER BY published_at LIMIT 20`,
+       ORDER BY published_at LIMIT 40`,
     )
     .bind(now - 3 * 3_600_000)
     .all<FollowStory>();
-  if (!stories.length) return { skipped: 'no new company stories' };
+  if (!stories.length) return { skipped: 'no new stories' };
   await db.prepare(`UPDATE stories SET follow_done = 1 WHERE id IN (${stories.map((_, i) => `?${i + 1}`).join(',')})`).bind(...stories.map((s) => s.id)).run();
 
   let sent = 0;
   const invalid: string[] = [];
   for (const story of stories) {
-    const names = companyNames(story.companies);
-    if (!names.length) continue;
+    const { main, mentioned } = storyKeys(story);
+    const keys = [...main.keys(), ...(story.relevance === 'low' ? [] : [...mentioned])].slice(0, 90);
+    if (!keys.length) continue;
     const { results: followers } = await db
       .prepare(
         `SELECT f.token, f.name, f.last_alert_at, d.quiet_hours, d.breaking FROM follows f JOIN devices d ON d.token = f.token
-         WHERE d.follow_alerts = 1 AND f.name IN (${names.map((_, i) => `?${i + 1}`).join(',')})`,
+         WHERE d.follow_alerts = 1 AND f.name IN (${keys.map((_, i) => `?${i + 1}`).join(',')})`,
       )
-      .bind(...names.map((n) => n.key))
+      .bind(...keys)
       .all<Follower>();
+    // Prefer the main-subject match when a phone follows several companies in the story.
+    followers.sort((a, b) => Number(main.has(b.name)) - Number(main.has(a.name)));
     const targets = pickFollowers(followers, story, now);
     if (!targets.length) continue;
-    const label = (key: string) => names.find((n) => n.key === key)?.label ?? key;
+    const label = (key: string) => main.get(key) ?? key.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
     const result = await sendPush(targets.map((f) => buildFollowMessage(f.token, story, label(f.name))));
     sent += result.sent;
     invalid.push(...result.invalid);

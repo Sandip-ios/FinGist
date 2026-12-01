@@ -363,7 +363,8 @@ export function companiesFtsQuery(names: string[]): string | null {
   const parts = [...new Set(names.map((n) => companyWords(n).slice(0, 2)).filter((w) => w.length).map((w) => w.join(' ')))]
     .map((key) => {
       const w = key.split(' ');
-      return w.length === 1 ? `companies : "${w[0]}"` : `companies : NEAR("${w[0]}" "${w[1]}", 3)`;
+      // Tagged as the story's company, or named in the headline.
+      return w.length === 1 ? `{companies title} : "${w[0]}"` : `{companies title} : NEAR("${w[0]}" "${w[1]}", 3)`;
     });
   return parts.length ? parts.join(' OR ') : null;
 }

@@ -189,7 +189,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
                       <Text style={[s.msg, { color: t.text }]}>You're all caught up!</Text>
                       <Text style={[s.sub, { color: t.textMuted }]}>New stories arrive every few minutes.</Text>
                       <Pressable style={s.btn} onPress={goTop}><Text style={s.btnText}>Back to latest</Text></Pressable>
-                      {!following && follows.loaded && names.length === 0 && <FollowSuggestions />}
+                      {!following && <FollowSuggestions />}
                     </>
                   )}
                 </Centered>

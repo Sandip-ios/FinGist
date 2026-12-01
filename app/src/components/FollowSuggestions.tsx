@@ -2,21 +2,30 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fetchTrending } from '../lib/api';
+import { useFollows } from '../lib/follows';
 import { useOpenSearch } from '../lib/openSearch';
 import { BRAND, useTheme } from '../theme';
 import { FollowButton } from './FollowButton';
 
-/** Short "follow companies" box: how it works, three companies in the news, and a link to Search. */
+/** Short "follow companies" box: how it works, three companies in the news not followed yet, and a link to Search. */
 export function FollowSuggestions() {
   const t = useTheme();
   const openSearch = useOpenSearch();
   const trending = useQuery({ queryKey: ['trending'], queryFn: ({ signal }) => fetchTrending(signal), staleTime: 5 * 60_000 });
   const accent = t.isDark ? BRAND.lime : BRAND.navy;
+  const follows = useFollows();
+  const following = follows.list.length > 0;
+  // Companies in the news today that the person does not follow yet.
+  const picks = (trending.data ?? []).filter((c) => !follows.isFollowing(c.name)).slice(0, 3);
   return (
     <View style={[s.box, { backgroundColor: t.card, borderColor: t.border }]}>
-      <Text style={[s.title, { color: t.text }]}>⭐ Follow companies you care about</Text>
-      <Text style={[s.sub, { color: t.textMuted }]}>Get their news in a Following tab and an alert when something happens.</Text>
-      {(trending.data ?? []).slice(0, 3).map((c) => (
+      <Text style={[s.title, { color: t.text }]}>{following ? '⭐ More companies in the news' : '⭐ Follow companies you care about'}</Text>
+      <Text style={[s.sub, { color: t.textMuted }]}>
+        {following
+          ? `You follow ${follows.list.length}. Add more to get their news in ⭐ Following and an alert when something happens.`
+          : 'Get their news in a Following tab and an alert when something happens.'}
+      </Text>
+      {picks.map((c) => (
         <View key={c.name} style={[s.row, { borderTopColor: t.border }]}>
           <Text style={[s.name, { color: t.text }]} numberOfLines={1}>{c.name}</Text>
           <FollowButton company={{ name: c.name, symbol: c.symbol ?? null }} small />
@@ -24,7 +33,7 @@ export function FollowSuggestions() {
       ))}
       <Pressable onPress={() => openSearch('')} style={({ pressed }) => [s.find, pressed && { opacity: 0.7 }]} hitSlop={6}>
         <Ionicons name="search" size={15} color={accent} />
-        <Text style={[s.findText, { color: accent }]}>Find another company</Text>
+        <Text style={[s.findText, { color: accent }]}>{picks.length ? 'Find another company' : 'Find a company to follow'}</Text>
       </Pressable>
     </View>
   );
