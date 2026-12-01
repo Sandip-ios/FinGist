@@ -1,9 +1,14 @@
-// Frames real app screenshots (raw/raw1.png … raw5.png) into App Store images (1290 × 2796 JPEG).
-// Run: node app/store-assets/frame.js   (needs Playwright: npx playwright install chromium)
-// Best results: full-resolution iPhone screenshots (Side button + Volume Up), sent to your Mac by AirDrop.
-const { chromium } = require('playwright');
+// Frames real app screenshots into App Store images.
+//   Input:  raw/ — 5 iPhone screenshots (PNG or JPG). Any names: they are used in name order,
+//           so AirDrop names (IMG_1234.PNG …) work if taken in the order of the slides below.
+//   Output: FinGist-1.jpg … FinGist-5.jpg      1290 × 2796 (iPhone 6.9")
+//           iphone-6.3/FinGist-1.jpg …         1179 × 2556 (iPhone 6.1" / 6.3", made with macOS `sips`)
+// Run: node app/store-assets/frame.js   (once before: cd backend && npx playwright install chromium)
 const fs = require('fs');
 const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(path.join(__dirname, '../../backend/node_modules/playwright'))); }
+const { execSync } = require('child_process');
 const dir = path.join(__dirname, 'raw');
 
 // [screenshot, small label, headline (<em> = highlighted), subline]
@@ -15,7 +20,12 @@ const slides = [
   ['raw5.png', 'Market alerts', 'Alerts that<br><em>matter</em>', 'Morning mood, market open, evening wrap<br>and major news. You choose.'],
 ];
 
-const img = (f) => `data:image/png;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+const shots = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g)$/i.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+if (shots.length < slides.length) { console.error(`Put ${slides.length} screenshots in ${dir} (found ${shots.length}).`); process.exit(1); }
+slides.forEach((s, i) => { s[0] = shots[i]; });
+console.log('Using:', shots.slice(0, slides.length).join(', '));
+const mime = (f) => (/\.png$/i.test(f) ? 'image/png' : 'image/jpeg');
+const img = (f) => `data:${mime(f)};base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
 
 const html = ([shot, label, head, sub], i) => `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}
@@ -56,4 +66,13 @@ p{font-size:48px;line-height:1.35;color:#b9c6f5;font-weight:500;margin:38px 0 0}
     await p.screenshot({ path: path.join(__dirname, `FinGist-${i + 1}.jpg`), type: 'jpeg', quality: 93 });
   }
   await b.close();
+  // Smaller set for the 6.1" / 6.3" slot.
+  const small = path.join(__dirname, 'iphone-6.3');
+  fs.mkdirSync(small, { recursive: true });
+  for (let i = 1; i <= slides.length; i++) {
+    const src = path.join(__dirname, `FinGist-${i}.jpg`);
+    const dst = path.join(small, `FinGist-${i}.jpg`);
+    if (process.platform === 'darwin') execSync(`sips -z 2556 1179 "${src}" --out "${dst}"`, { stdio: 'ignore' });
+  }
+  console.log('Done: FinGist-1..5.jpg (1290 × 2796)' + (process.platform === 'darwin' ? ' and iphone-6.3/ (1179 × 2556)' : ''));
 })();
