@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSuggestions, fetchTrending, searchStories } from '../lib/api';
-import { suggest, type Suggestion } from '../lib/suggest';
+import { followKey } from '../lib/companyKey';
+import { TOPIC_TERMS, suggest, type Suggestion } from '../lib/suggest';
 import { useRecentSearches } from '../lib/recentSearches';
 import { timeAgo } from '../lib/time';
 import type { Story } from '../lib/types';
@@ -91,14 +92,31 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   );
 
   const searching = q.length >= 2;
-  // Searching for a company: offer to follow it.
+  // Searching for a company: offer to follow it. Uses the full name from the news when there is a match
+  // (e.g. "paras" → "Paras Defence and Space Technologies"), else what was typed.
   const company = useMemo(() => {
     if (!searching) return null;
     const k = q.toLowerCase();
-    const all = [...(companies.data ?? []), ...(trending.data ?? []).map((c) => ({ label: c.name, symbol: c.symbol ?? null }))];
-    const hit = all.find((c) => c.label.toLowerCase() === k || (c.symbol ?? '').toLowerCase() === k);
-    return hit ? { name: hit.label, symbol: hit.symbol } : null;
-  }, [searching, q, companies.data, trending.data]);
+    const key = followKey(q);
+    if (!key || TOPIC_TERMS.some((tt) => tt.toLowerCase() === k)) return null;
+    const known = [...(companies.data ?? []), ...(trending.data ?? []).map((c) => ({ label: c.name, symbol: c.symbol ?? null }))];
+    const hit = known.find((c) => c.label.toLowerCase() === k || (c.symbol ?? '').toLowerCase() === k || followKey(c.label) === key);
+    if (hit) return { name: hit.label, symbol: hit.symbol };
+    const tally = new Map<string, { name: string; symbol: string | null; n: number }>();
+    for (const it of items) {
+      for (const c of it.companies ?? []) {
+        const ck = followKey(c.name);
+        if (ck === key || ck.startsWith(`${key} `) || ck.split(' ')[0] === key || (c.symbol ?? '').toLowerCase() === k) {
+          const prev = tally.get(ck);
+          tally.set(ck, { name: prev && prev.name.length >= c.name.length ? prev.name : c.name, symbol: c.symbol ?? prev?.symbol ?? null, n: (prev?.n ?? 0) + 1 });
+        }
+      }
+    }
+    const best = [...tally.values()].sort((a, b) => b.n - a.n)[0];
+    if (best) return { name: best.name, symbol: best.symbol };
+    // Not in the news yet: follow the name as typed; its news will appear once it is reported.
+    return q.length >= 3 ? { name: q.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase()), symbol: null } : null;
+  }, [searching, q, companies.data, trending.data, items]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={close}>

@@ -1,17 +1,19 @@
+import { followKey } from '../data/companyKey';
 import { inQuietHours, sendPush, type PushMessage } from './push';
 
 /** At most one alert per followed company per phone in this many hours. */
 export const FOLLOW_GAP_HOURS = 4;
 export const MAX_FOLLOWS = 50;
 
-/** Cleans the list a phone sends: lowercase names, no duplicates, sensible lengths, at most 50. */
+/** Cleans the list a phone sends into follow keys (see companyKey.ts): no duplicates, at most 50. */
 export function normalizeFollows(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
   const out = new Set<string>();
   for (const v of raw) {
     if (typeof v !== 'string') continue;
-    const n = v.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (n.length >= 2 && n.length <= 60) out.add(n);
+    if (v.length > 80) continue;
+    const n = followKey(v);
+    if (n.length >= 2) out.add(n);
     if (out.size >= MAX_FOLLOWS) break;
   }
   return [...out];
@@ -31,7 +33,8 @@ export const companyNames = (json: string | null | undefined): { key: string; la
     return (JSON.parse(json ?? '[]') as { name?: string }[])
       .map((c) => (c.name ?? '').trim())
       .filter(Boolean)
-      .map((label) => ({ key: label.toLowerCase(), label }));
+      .map((label) => ({ key: followKey(label), label }))
+      .filter((c) => c.key.length >= 2);
   } catch {
     return [];
   }

@@ -10,6 +10,8 @@ const f = (token: string, over: Partial<{ last_alert_at: number; quiet_hours: nu
 describe('follow companies', () => {
   it('cleans the followed list', () => {
     expect(normalizeFollows(['  Tata  Motors ', 'tata motors', 'X', 5, 'Infosys'])).toEqual(['tata motors', 'infosys']);
+    expect(normalizeFollows(['Paras Defence and Space Technologies Ltd', 'IDFC First Bank', 'State Bank of India', 'India Cements', 'Bank of Baroda', 'Bank of India', 'Coal India']))
+      .toEqual(['paras defence', 'idfc first', 'state bank', 'india cements', 'bank baroda', 'bank india', 'coal india']);
     expect(normalizeFollows('nope')).toBeNull();
   });
   it('sends one alert per phone, spaced 4 hours per company, quiet at night', () => {
@@ -24,7 +26,7 @@ describe('follow companies', () => {
     expect(m).toMatchObject({ title: 'Tata Motors Q3 profit up 20%', body: '⭐ Tata Motors · Profit rose 20%.', data: { storyId: 's', type: 'follow' } });
   });
   it('builds a safe search for the Following tab', () => {
-    expect(companiesFtsQuery(['Tata Motors', 'Dr. Reddy\'s "Labs"', 'x'])).toBe('companies : "tata motors" OR companies : "dr reddy s labs"');
+    expect(companiesFtsQuery(['Tata Motors', 'Dr. Reddy\'s "Labs"', 'Infosys'])).toBe('companies : NEAR("tata" "motors", 3) OR companies : NEAR("dr" "reddy", 3) OR companies : "infosys"');
   });
 });
 

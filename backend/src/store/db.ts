@@ -1,3 +1,4 @@
+import { companyWords, followKey } from '../data/companyKey';
 import { CATEGORY_DEFAULT_TOPIC, IMAGE_TOPIC_IDS, isImageTopic, type ImageTopic } from '../data/imageTopics';
 import { pickPhoto, type Photo } from '../enrich/photos';
 import type { Category, Enrichment, Story } from '../types';
@@ -185,13 +186,16 @@ export async function getStory(db: D1Database, id: string, photos?: Map<string, 
 }
 
 /** Turns user text into a safe FTS5 query: every word must match, as a prefix ("infos" finds Infosys). */
+/** Words left out of searches: company suffixes and joining words rarely appear in headlines ("… Ltd"). */
+const SEARCH_NOISE = new Set(['ltd', 'limited', 'pvt', 'inc', 'plc', 'corp', 'the', 'and', 'of', '&']);
+
 export function toFtsQuery(q: string): string | null {
   const words = q
     .toLowerCase()
     .replace(/[^\p{L}\p{N}&.\- ]+/gu, ' ')
     .split(/\s+/)
     .map((w) => w.replace(/^[.\-&]+|[.\-&]+$/g, ''))
-    .filter((w) => w.length > 0)
+    .filter((w) => w.length > 0 && !SEARCH_NOISE.has(w))
     .slice(0, 8);
   if (!words.length) return null;
   return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
@@ -327,11 +331,15 @@ export async function buildSuggestions(db: D1Database, since: number, seed: Reco
   const out = new Map<string, Suggestion>();
   for (const r of results) {
     const label = (r.name ?? '').trim();
-    if (label.length >= 2 && label.length <= 60) out.set(label.toLowerCase(), { label, symbol: r.symbol ?? null, weight: r.n });
+    const k = followKey(label);
+    if (label.length < 2 || label.length > 60 || !k) continue;
+    // Same company written two ways: keep the more common spelling, add up the mentions.
+    const have = out.get(k);
+    if (have) { have.weight += r.n; have.symbol ??= r.symbol ?? null; } else out.set(k, { label, symbol: r.symbol ?? null, weight: r.n });
   }
   for (const [symbol, name] of Object.entries(seed)) {
     if (/\(ADR\)/i.test(name)) continue;
-    const k = name.toLowerCase();
+    const k = followKey(name);
     const have = out.get(k);
     if (have) have.symbol ??= symbol;
     else out.set(k, { label: name, symbol, weight: 0 });
@@ -349,10 +357,11 @@ export async function setKv(db: D1Database, key: string, value: string, now: num
 
 /** Full-text query matching stories tagged with any of these companies (by name or ticker). */
 export function companiesFtsQuery(names: string[]): string | null {
-  const parts = names
-    .map((n) => n.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim())
-    .filter((n) => n.length >= 2)
-    .map((n) => `companies : "${n}"`);
+  const parts = [...new Set(names.map((n) => companyWords(n).slice(0, 2)).filter((w) => w.length).map((w) => w.join(' ')))]
+    .map((key) => {
+      const w = key.split(' ');
+      return w.length === 1 ? `companies : "${w[0]}"` : `companies : NEAR("${w[0]}" "${w[1]}", 3)`;
+    });
   return parts.length ? parts.join(' OR ') : null;
 }
 

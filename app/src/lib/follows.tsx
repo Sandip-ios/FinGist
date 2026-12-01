@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { followKey } from './companyKey';
 
 const KEY = 'fingist.follows.v1';
 export const MAX_FOLLOWS = 50;
@@ -17,7 +18,7 @@ interface Follows {
 }
 
 const Ctx = createContext<Follows | null>(null);
-const key = (name: string) => name.trim().toLowerCase();
+const key = (name: string) => followKey(name) || name.trim().toLowerCase();
 
 /** Companies the person follows, kept on the phone (and sent with the alert settings so the server can alert them). */
 export function FollowsProvider({ children }: { children: React.ReactNode }) {
