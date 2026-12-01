@@ -10,7 +10,7 @@ Character limits are Apple's; every text below fits.
 | Field | Value |
 |---|---|
 | Platform | iOS |
-| Name (max 30) | **FinGist: Market News** |
+| Name (max 30) | **FinGist: Stock Market News** (26) |
 | Primary language | English (India) — or English (U.S.) if you want one listing worldwide |
 | Bundle ID | com.sandippatel.fingist |
 | SKU | fingist-ios-001 |
@@ -20,7 +20,7 @@ Character limits are Apple's; every text below fits.
 
 | Field | Value |
 |---|---|
-| Subtitle (max 30) | **Stock market news in 60 words** |
+| Subtitle (max 30) | **Share Market & Business News** (28) |
 | Primary category | **News** |
 | Secondary category | **Finance** |
 | Content rights | "Does your app contain, show, or access third-party content?" → **Yes**, and confirm you have the rights to use it. FinGist shows only headlines, short summaries, publisher names and links to the original articles (from publishers' public RSS feeds), and licensed photos from Unsplash/Pexels. |
@@ -52,58 +52,57 @@ Search words are sent to the server only to find matching news and are not store
 
 ### Promotional text (max 170, can be changed any time without review)
 ```
-New: follow companies like Axis Bank or Tata Motors and get an alert the moment there is news about them. Plus a 3:50 pm evening wrap after the market close.
+New: follow the companies you care about and get an alert when there is news about them. Plus an evening wrap after the Indian market closes.
 ```
 
 ### Description (max 4000)
 ```
-Indian and global stock market news, short and clear. FinGist turns the day's market news into simple cards: the publisher's headline, a 30 to 50 word summary in plain English, and a link to the full article.
+Stock market news made short and simple. FinGist turns the day's share market and business news into quick cards: the publisher's headline, a 30 to 50 word summary in plain English, and a link to the full article.
 
-SWIPE THROUGH THE MARKET
-• One story per card. Swipe up for the next one, swipe left or right to change topic.
-• Top stories, Markets, Stocks, Earnings, IPO, Economy, Policy & RBI, Banking, Commodities, Corporate actions and Global.
-• Choose India (NSE, BSE, RBI, SEBI), Global (Wall Street and world markets) or both.
-• Every card shows the category, the companies involved, the tone of the news and how much it matters.
+QUICK MARKET NEWS
+• One story per card. Swipe up for the next story, swipe left or right to change topic.
+• Topics: Top stories, Markets, Stocks, Earnings, IPO, Economy, Policy, Banking, Commodities, Corporate actions and Global markets.
+• Indian share market, global markets, or both: you choose.
+• Each card shows the category, the companies involved, the tone of the news and how important it is.
 
 FOLLOW YOUR COMPANIES
-• Follow companies like Reliance, HDFC Bank, Infosys, Tata Motors or Paras Defence.
+• Follow the listed companies you care about.
 • Their news collects in your own Following tab.
-• Get an alert when something happens to them.
+• Get an alert when there is news about them.
 
-ALERTS THAT RESPECT YOUR TIME
-• Morning market mood before the market opens.
-• Market open update for India and for Wall Street.
-• Evening wrap after the Indian market close.
-• Major news (rate decisions, big market moves, large company events) within minutes.
-• Other important news is spaced out, quiet hours at night, and you choose which alerts you want.
+MARKET ALERTS ON YOUR TERMS
+• Morning market mood before the Indian market opens.
+• Market open updates for India and the US.
+• Evening wrap after the Indian market closes.
+• Alerts for major market news, such as interest rate decisions and big market moves.
+• Other important news is spaced out, alerts are quiet at night, and you choose which alerts you get.
 
 SEARCH AND DISCOVER
-• Search any company, ticker or topic with suggestions as you type.
-• See which companies are trending today.
+• Search any company, stock symbol or topic, with suggestions as you type.
+• See which companies are in the news today.
 
 SAVE AND SHARE
 • Bookmark stories to read later.
-• Share a story as a clean image card with a link, ready for WhatsApp and Instagram stories.
+• Share a story as a clean image card with a link.
 
-MADE FOR READING
+EASY TO READ
 • Light, Night or Auto theme.
-• Works offline with the news you already loaded.
-• No account, no sign-up, no ads.
+• News you have loaded stays available offline.
+• No account, no sign-up and no ads.
 
 CREDIT TO PUBLISHERS
-News comes from public feeds of publishers and regulators, including Economic Times, Mint, BusinessLine, CNBC-TV18, MarketWatch, the Reserve Bank of India, SEBI and the US Federal Reserve. Every card names its publisher and links to the original article. Summaries are created automatically from the publisher's headline and description and may miss details, so always read the full story before relying on it.
+News comes from the public news feeds of business publishers, central banks and market regulators. Every card names its publisher and links to the original article. Summaries are created automatically from the publisher's headline and description and may miss details, so please read the full story before relying on it.
 
 NOT INVESTMENT ADVICE
-FinGist is a news service. Nothing in the app is investment advice or a recommendation to buy or sell any security. FinGist is not registered with SEBI as an investment adviser or research analyst.
+FinGist is a news app. Nothing in it is investment advice or a recommendation to buy or sell any security. FinGist is not registered with SEBI as an investment adviser or research analyst.
 
 Questions or feedback: sandypatel8889@gmail.com
 ```
 
 ### Keywords (max 100, comma separated, no spaces)
 ```
-sensex,nifty,stock,share,market,nse,bse,ipo,rbi,sebi,finance,business,invest,economy,alerts,brief
+finance,economy,ipo,earnings,invest,investing,equity,money,alerts,brief,headlines,daily,india,global
 ```
-(Words already in the name and subtitle, such as "news", are left out because Apple counts them anyway.)
 
 ### URLs
 | Field | Value |
@@ -120,22 +119,22 @@ sensex,nifty,stock,share,market,nse,bse,ipo,rbi,sebi,finance,business,invest,eco
 
 ## 6. Screenshots
 
-Required: **iPhone 6.9" display, 1320 × 2868** (or 1290 × 2796 from a Pro Max). 3 to 10 images.
-No iPad screenshots are needed (the app is iPhone only).
+Ready-made: `app/store-assets/FinGist-1.jpg` … `FinGist-5.jpg` (1290 × 2796, JPEG without transparency, accepted for the
+iPhone 6.9" slot). They are real app screens with real news from the day they were made.
+Upload them in this order:
 
-Take them on your iPhone (Side button + Volume Up) or in the iPhone 17 Pro Max simulator (⌘S), in this order:
-
-| # | Screen | Caption idea |
+| # | Caption | Screen |
 |---|---|---|
-| 1 | Top stories card with a good photo | Market news in 60 words |
-| 2 | ⭐ Following tab with a followed company's news | Follow your companies |
-| 3 | A company alert on the lock screen | Know the moment it happens |
-| 4 | More → Notifications page | Alerts on your terms |
-| 5 | Search with suggestions open | Find any company or topic |
-| 6 | Share image card | Share news as a story |
-| 7 | Night mode card | Easy on the eyes at night |
+| 1 | Stock market news in 60 words | A Markets card |
+| 2 | Follow your companies | ⭐ Following tab |
+| 3 | Market alerts on your terms | More → Notifications |
+| 4 | Find any company or topic | Search with suggestions |
+| 5 | Easy reading, day or night | Night theme |
 
-Tips: use real, recent news, full battery, and no personal notifications on screen.
+The cards in these images show coloured banners instead of photos (photos could not be loaded where
+they were made). For even nicer images, take the same screens on your iPhone (Side button + Volume Up),
+put them in `app/store-assets/raw/` as raw1.png … raw5.png, and run `node app/store-assets/frame.js`
+(needs Playwright: `npx playwright install chromium` on your Mac). No iPad screenshots are needed.
 
 ## 7. App Review Information
 
@@ -173,3 +172,31 @@ so App Store Connect will not ask any questions.
 5. **TestFlight**: install from TestFlight, check alerts arrive, and let a few friends test for a week.
 6. In the version page, select the uploaded **build**, then **Add for Review** → **Submit**.
 7. After approval, put the App Store link in `app/app.json` (`iosAppStoreId`) so Rate and Share open the store page.
+
+---
+
+## 10. Policy check (why this text should pass review)
+
+| Apple rule | How the listing follows it |
+|---|---|
+| 2.3.7 No other brands' trademarks in name, subtitle or keywords | No publisher, exchange, index or company names in name, subtitle, keywords or promotional text. The description only says "business publishers, central banks and market regulators". SEBI is mentioned only in the legally required disclaimer. |
+| 2.3.1 / 2.3.3 Accurate metadata and screenshots | Every feature described exists. Screenshots are real app screens, not mock-ups; no fake notifications. No claims like "#1", "best", "fastest" or "real-time". |
+| 2.3.10 No other platforms | No mention of Android or Play Store. |
+| 5.2 Intellectual property | Headlines with credit and a link to the original; no full articles; licensed photos with credit. Explained in the review notes. |
+| 3.1 Payments | No purchases, so nothing to declare. |
+| 4.5.4 Push notifications | Not required to use the app; opt-in; no marketing or ads in alerts; every type can be turned off. |
+| 5.1.1 Privacy | Privacy policy link works; data answers match the policy; no account, so no account-deletion requirement. |
+| Financial apps | Clear "not investment advice" text; no trading, tips, price targets or SEBI-regulated services; listed under News first. |
+
+## 11. Search (ASO) notes
+
+- On the App Store only the **name, subtitle and keywords** are searched (and your in-app purchase names).
+  Together they cover: fingist, stock, market, news, share, business, finance, economy, ipo, earnings,
+  invest, investing, equity, money, alerts, brief, headlines, daily, india, global. Apple also combines
+  words across these fields, so "share market news", "business news app", "stock market alerts" and
+  "india stock news" all match.
+- A word is never repeated across these fields, because a repeat adds nothing.
+- The description is not used by App Store search, but Google indexes it for web search, so it uses
+  plain phrases people type: "stock market news", "share market", "business news", "market alerts".
+- After launch, change the keywords every few weeks based on App Store Connect → Analytics → Sources
+  (search terms are shown there), without a new build: keywords change with a new version, promotional text any time.
