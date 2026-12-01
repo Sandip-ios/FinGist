@@ -24,7 +24,7 @@ New stories appear in the feed with their headline straight away (`summaryStatus
 | `src/config/sources.ts` | Feed list (region, type, poll interval) |
 | `src/ingest/` | Fetching, RSS/Atom parsing, cleaning, filters, duplicate detection |
 | `src/enrich/` | Prompt, Gemini client, validation of AI output |
-| `src/data/tickers.ts` | Ticker list for validating symbols (seed; refresh with `npm run update-tickers`) |
+| `src/data/tickers.ts` | Ticker list for validating symbols (hand-kept list; add companies as needed) |
 | `src/store/db.ts` | D1 queries |
 | `src/worker.ts` | Cloudflare Worker: cron, internal jobs, public API |
 | `migrations/` | Database schema |

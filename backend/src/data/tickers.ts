@@ -1,8 +1,7 @@
 /**
  * Ticker master list used to validate symbols suggested by the AI.
  *
- * THIS IS A SMALL SEED (large caps only). Run `npm run update-tickers` to
- * replace the NSE part with the full official equity list from NSE.
+ * A hand-kept list of large and popular mid-cap companies. Add companies here as needed.
  * A symbol not in this list is dropped (the company name is still shown).
  */
 export const NSE_SYMBOLS: Record<string, string> = {
