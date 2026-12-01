@@ -9,6 +9,7 @@ FinGist ("we", "us") is a financial news app for iOS and Android. This policy ex
 The following stays on your device and is never sent to us:
 
 - Saved (bookmarked) stories
+- The companies you follow (also sent to us with your alert settings if you turn alerts on; see section 2)
 - Recent searches
 - Your app settings and recently loaded news, kept so the app works offline
 
@@ -20,7 +21,7 @@ If you turn on news alerts, the app sends us:
 
 - a **push token**: a random code from Apple or Google that lets us deliver notifications to the app on your phone
 - your phone type (iOS or Android)
-- your alert settings (India, Global or All, and quiet hours)
+- your alert settings (India, Global or All, which alert types you want, and quiet hours) and the list of companies you follow, so we can alert you about them
 
 We use this information only to send you news alerts. When you turn alerts off in the app, we delete your push token. We also delete it automatically if Apple or Google tells us it is no longer valid (for example, after you delete the app).
 

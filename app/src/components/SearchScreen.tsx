@@ -11,7 +11,8 @@ import { useRecentSearches } from '../lib/recentSearches';
 import { timeAgo } from '../lib/time';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, useTheme, type Theme } from '../theme';
-import { TABS } from './FilterBar';
+import { FOLLOWING_TAB, TABS } from './FilterBar';
+import { FollowButton } from './FollowButton';
 import { StoryViewer } from './StoryViewer';
 import { SwipeToClose } from './SwipeToClose';
 
@@ -90,6 +91,14 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   );
 
   const searching = q.length >= 2;
+  // Searching for a company: offer to follow it.
+  const company = useMemo(() => {
+    if (!searching) return null;
+    const k = q.toLowerCase();
+    const all = [...(companies.data ?? []), ...(trending.data ?? []).map((c) => ({ label: c.name, symbol: c.symbol ?? null }))];
+    const hit = all.find((c) => c.label.toLowerCase() === k || (c.symbol ?? '').toLowerCase() === k);
+    return hit ? { name: hit.label, symbol: hit.symbol } : null;
+  }, [searching, q, companies.data, trending.data]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={close}>
@@ -137,7 +146,20 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1 }}
             onEndReached={() => { if (results.hasNextPage && !results.isFetchingNextPage) results.fetchNextPage(); }}
-            ListHeaderComponent={items.length ? <Text style={st.resultCount}>Latest news for “{q}”</Text> : undefined}
+            ListHeaderComponent={
+              <>
+                {company && (
+                  <View style={st.companyCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={st.companyCardName} numberOfLines={1}>{company.name}</Text>
+                      <Text style={st.companyCardSub}>{company.symbol ? `${company.symbol} · ` : ''}Get its news in ⭐ Following and alerts</Text>
+                    </View>
+                    <FollowButton company={company} />
+                  </View>
+                )}
+                {items.length ? <Text style={st.resultCount}>Latest news for “{q}”</Text> : null}
+              </>
+            }
             ListEmptyComponent={
               results.isFetching ? (
                 <View style={st.center}><ActivityIndicator color={t.isDark ? BRAND.lime : BRAND.navy} /></View>
@@ -213,6 +235,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
               <Text style={st.sectionTitle}>Topics</Text>
               <View style={st.grid}>
                 {TABS.map((tab, i) => {
+                  if (tab.id === FOLLOWING_TAB) return null;
                   const meta = tab.id ? categoryMeta(tab.id) : { label: 'Top stories', icon: 'flash' as const, colors: [BRAND.blue, BRAND.navy] as [string, string] };
                   return (
                     <Pressable key={tab.id ?? 'top'} style={({ pressed }) => [st.tile, pressed && { transform: [{ scale: 0.97 }] }]} onPress={() => { close(); onOpenTab(i); }}>
@@ -287,6 +310,9 @@ const styles = (t: Theme) =>
     tile: { width: '31%', flexGrow: 1 },
     tileBg: { height: 78, borderRadius: 14, padding: 12, justifyContent: 'space-between' },
     tileText: { color: '#fff', fontWeight: '800', fontSize: 13.5 },
+    companyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, marginBottom: 6 },
+    companyCardName: { color: t.text, fontWeight: '900', fontSize: 17 },
+    companyCardSub: { color: t.textMuted, fontSize: 12.5, marginTop: 2 },
     resultCount: { color: t.textMuted, fontWeight: '600', marginBottom: 2 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
     thumb: { width: 72, height: 72, borderRadius: 10 },

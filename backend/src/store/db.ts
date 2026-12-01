@@ -346,3 +346,27 @@ export async function getKv(db: D1Database, key: string): Promise<{ value: strin
 export async function setKv(db: D1Database, key: string, value: string, now: number): Promise<void> {
   await db.prepare('INSERT INTO kv (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = ?3').bind(key, value, now).run();
 }
+
+/** Full-text query matching stories tagged with any of these companies (by name or ticker). */
+export function companiesFtsQuery(names: string[]): string | null {
+  const parts = names
+    .map((n) => n.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim())
+    .filter((n) => n.length >= 2)
+    .map((n) => `companies : "${n}"`);
+  return parts.length ? parts.join(' OR ') : null;
+}
+
+/** Latest stories about any of the given companies (the "Following" tab). */
+export async function companyStories(db: D1Database, names: string[], opts: { before?: number; limit: number }, photos?: Map<string, Photo[]>) {
+  const fts = companiesFtsQuery(names);
+  if (!fts) return [];
+  const binds: (string | number)[] = [fts];
+  let where = `stories_fts MATCH ?1 AND s.status = 'ready' AND s.summary IS NOT NULL`;
+  if (opts.before) { binds.push(opts.before); where += ` AND s.published_at < ?${binds.length}`; }
+  binds.push(opts.limit);
+  const { results } = await db
+    .prepare(`SELECT ${CARD_COLUMNS} FROM stories_fts JOIN stories s ON s.rowid = stories_fts.rowid WHERE ${where} ORDER BY s.published_at DESC LIMIT ?${binds.length}`)
+    .bind(...binds)
+    .all<Record<string, unknown>>();
+  return results.map((r) => toCard(r, photos));
+}

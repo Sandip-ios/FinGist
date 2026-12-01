@@ -14,8 +14,11 @@ const REGIONS: { id: RegionFilter; label: string; short: string; hint: string }[
 
 // Category tabs, in swipe order (other categories still appear in Top stories).
 const TAB_CATEGORIES = ['markets', 'stocks', 'earnings', 'ipo', 'economy', 'policy', 'banking', 'commodities', 'corporate_action', 'global'];
+/** Special tab id: news about the companies the person follows. */
+export const FOLLOWING_TAB = '__following';
 export const TABS: { id: string | null; label: string }[] = [
   { id: null, label: 'Top stories' },
+  { id: FOLLOWING_TAB, label: '⭐ Following' },
   ...TAB_CATEGORIES.map((id) => ({ id, label: CATEGORIES.find((c) => c.id === id)!.label })),
 ];
 

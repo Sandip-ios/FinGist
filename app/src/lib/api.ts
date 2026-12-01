@@ -40,7 +40,7 @@ export async function fetchStory(id: string): Promise<Story | null> {
   return (await res.json()) as Story;
 }
 
-export async function saveDevice(d: { token: string; platform: string; region: RegionFilter; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean }): Promise<void> {
+export async function saveDevice(d: { token: string; platform: string; region: RegionFilter; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean; follows?: string[] }): Promise<void> {
   const res = await fetch(`${API_URL}/v1/devices`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
   if (!res.ok) throw new Error(`Server error (${res.status})`);
 }
@@ -66,4 +66,13 @@ export async function fetchSuggestions(signal?: AbortSignal): Promise<SuggestTer
   if (!res.ok) throw new Error(`Server error (${res.status})`);
   const { terms } = (await res.json()) as { terms: [string, string?][] };
   return terms.map(([label, symbol]) => ({ label, symbol: symbol ?? null }));
+}
+
+/** News about the companies the person follows (the "Following" tab). */
+export async function fetchFollowing(opts: { names: string[]; before?: number | null; limit?: number; signal?: AbortSignal }): Promise<FeedPage> {
+  const params = new URLSearchParams({ names: opts.names.join('|'), limit: String(opts.limit ?? 30) });
+  if (opts.before) params.set('before', String(opts.before));
+  const res = await fetch(`${API_URL}/v1/following?${params}`, { signal: opts.signal, headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Server error (${res.status})`);
+  return (await res.json()) as FeedPage;
 }

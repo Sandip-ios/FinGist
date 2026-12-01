@@ -4,6 +4,7 @@ import { RateLimitError, TransientError } from './enrich/gemini';
 import { photoSourceFromEnv } from './enrich/photos';
 import { deleteDevice, digestOnce, notifyOnce, upsertDevice } from './notify/notify';
 import { isExpoToken, sendTestPush } from './notify/push';
+import { MAX_FOLLOWS, followOnce, normalizeFollows, setFollows } from './notify/follow';
 import { storyPage, type SharedStory } from './share/page';
 import { IMAGE_TOPICS } from './data/imageTopics';
 import { dedupeList, titleTokens } from './ingest/dedupe';
@@ -13,7 +14,7 @@ import {
 } from './store/db';
 import { CATEGORIES } from './types';
 import type { Photo } from './enrich/photos';
-import { buildSuggestions, getKv, pruneOld, setKv } from './store/db';
+import { buildSuggestions, companyStories, getKv, pruneOld, setKv } from './store/db';
 import { GLOBAL_SYMBOLS, NSE_SYMBOLS } from './data/tickers';
 
 export interface Env {
@@ -125,6 +126,7 @@ export default {
       ...Array.from({ length: batches }, () => '/internal/enrich'),
       ...(imagesDue(env, states, now) ? ['/internal/images'] : []),
       '/internal/notify',
+      '/internal/follow',
       '/internal/digest',
       ...(pruneDue(states, now) ? ['/internal/prune'] : []),
       ...(suggestDue(states, now) ? ['/internal/suggest'] : []),
@@ -150,6 +152,7 @@ export default {
       if (path === '/internal/images') return json(await refreshImages(env));
       if (path === '/internal/prune') return json(await prune(env));
       if (path === '/internal/suggest') return json(await refreshSuggestions(env));
+      if (path === '/internal/follow') return json(await followOnce(env.DB));
       if (path === '/internal/notify') return json(await notifyOnce(env.DB, notifyConfig(env)));
       // ?at=<ms> lets the owner test a scheduled note outside its time window.
       if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), Number(url.searchParams.get('at')) || Date.now()));
@@ -187,6 +190,18 @@ export default {
         const items = await searchStories(env.DB, q, { before, limit }, await photosFor(env));
         const last = items[items.length - 1];
         return json({ items, nextBefore: items.length === limit && last ? last.publishedAt : null }, 200, { 'cache-control': 'public, max-age=60' });
+      });
+    }
+
+    // News about followed companies: ?names=Tata Motors|Infosys (the app's "Following" tab).
+    if (path === '/v1/following' && req.method === 'GET') {
+      return cached(`following${url.search}`, 30, async () => {
+        const names = (url.searchParams.get('names') ?? '').split('|').map((n) => n.trim()).filter(Boolean).slice(0, MAX_FOLLOWS);
+        const before = Number(url.searchParams.get('before')) || undefined;
+        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
+        const items = await companyStories(env.DB, names, { before, limit }, await photosFor(env));
+        const last = items[items.length - 1];
+        return json({ items, nextBefore: items.length === limit && last ? last.publishedAt : null }, 200, { 'cache-control': 'public, max-age=30' });
       });
     }
 
@@ -237,7 +252,11 @@ export default {
       await upsertDevice(env.DB, {
         token: body.token, platform, region, quietHours: body.quietHours !== false,
         morning: body.morning !== false, marketOpen: body.marketOpen !== false, breaking: body.breaking !== false,
+        evening: body.evening !== false, followAlerts: body.followAlerts !== false,
       }, Date.now());
+      // Older app versions don't send the list: leave their follows untouched.
+      const follows = normalizeFollows(body.follows);
+      if (follows) await setFollows(env.DB, body.token, follows);
       return json({ ok: true });
     }
 
@@ -291,6 +310,7 @@ async function runJob(env: Env, path: string): Promise<void> {
   const result =
     path === '/internal/enrich' ? await enrichOnce(env)
     : path === '/internal/notify' ? await notifyOnce(env.DB, notifyConfig(env))
+    : path === '/internal/follow' ? await followOnce(env.DB)
     : path === '/internal/digest' ? await digestOnce(env.DB, geminiConfig(env))
     : path === '/internal/images' ? await refreshImages(env)
     : path === '/internal/prune' ? await prune(env)

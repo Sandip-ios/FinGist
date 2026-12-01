@@ -3,10 +3,13 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { fetchFeed } from '../lib/api';
+import { fetchFeed, fetchFollowing } from '../lib/api';
+import { useFollows } from '../lib/follows';
 import { useTour } from '../lib/tour';
 import type { RegionFilter, Story } from '../lib/types';
 import { BRAND, useTheme } from '../theme';
+import { FOLLOWING_TAB } from './FilterBar';
+import { FollowingEmpty } from './FollowingEmpty';
 import { NewsCard } from './NewsCard';
 import { StackedCard } from './StackedCard';
 import { StackedCell } from './StackedCell';
@@ -25,10 +28,19 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
   const topSeenId = useRef<string | null>(null);
   const currentId = useRef<string | null>(null);
 
+  const follows = useFollows();
+  const following = category === FOLLOWING_TAB;
+  const names = useMemo(() => follows.list.map((c) => c.name), [follows.list]);
+
   const query = useInfiniteQuery({
-    queryKey: ['feed', region, category],
+    // The Following tab shows every followed company's news, whatever the region.
+    queryKey: following ? ['following', names.join('|')] : ['feed', region, category],
+    enabled: !following || names.length > 0,
     initialPageParam: null as number | null,
-    queryFn: ({ pageParam, signal }) => fetchFeed({ region, category, before: pageParam, limit: PAGE_SIZE, signal }),
+    queryFn: ({ pageParam, signal }) =>
+      following
+        ? fetchFollowing({ names, before: pageParam, limit: PAGE_SIZE, signal })
+        : fetchFeed({ region, category, before: pageParam, limit: PAGE_SIZE, signal }),
     getNextPageParam: (last) => last.nextBefore,
     refetchInterval: 120_000,
   });
@@ -90,6 +102,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     }
   };
 
+  if (following && follows.loaded && names.length === 0) return <FollowingEmpty />;
   if (query.isPending) {
     return <Centered><ActivityIndicator size="large" color={t.isDark ? BRAND.lime : BRAND.navy} /><Text style={[s.msg, { color: t.textMuted }]}>Loading the latest market news…</Text></Centered>;
   }
@@ -122,7 +135,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
           keyExtractor={(s: Story) => s.id}
           renderItem={({ item, index: i }: { item: Story; index: number }) => (
             <StackedCard index={i} height={h} scrollY={scrollY} last={i === items.length - 1}>
-              <NewsCard story={item} showCategory={category === null} tourAnchor={category === null && i === 0} />
+              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} />
             </StackedCard>
           )}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
@@ -146,9 +159,11 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
           ListEmptyComponent={
             <View style={{ height: h, backgroundColor: t.bg }}>
               <Centered>
-                <Ionicons name="newspaper-outline" size={48} color={t.textMuted} />
-                <Text style={[s.msg, { color: t.text }]}>No stories here yet</Text>
-                <Text style={[s.sub, { color: t.textMuted }]}>Pull down to refresh, or check back in a few minutes.</Text>
+                <Ionicons name={following ? 'star-outline' : 'newspaper-outline'} size={48} color={t.textMuted} />
+                <Text style={[s.msg, { color: t.text }]}>{following ? 'No recent news about your companies' : 'No stories here yet'}</Text>
+                <Text style={[s.sub, { color: t.textMuted }]}>
+                  {following ? `Following: ${names.slice(0, 5).join(', ')}${names.length > 5 ? '…' : ''}. We'll alert you when there is news.` : 'Pull down to refresh, or check back in a few minutes.'}
+                </Text>
               </Centered>
             </View>
           }

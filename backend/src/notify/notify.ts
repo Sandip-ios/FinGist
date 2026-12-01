@@ -2,6 +2,7 @@ import { categoryLabel } from '../data/labels';
 import { generateJson, type GeminiConfig } from '../enrich/gemini';
 import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
 import { jaccard, titleTokens } from '../ingest/dedupe';
+import { recentlyFollowAlerted } from './follow';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
@@ -132,7 +133,8 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   if (!claimed.meta.changes) return { skipped: 'already sent by another job' };
 
   const all = (await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results;
-  const targets = eligible(all, pick.region_impact ?? pick.region, now);
+  const followed = await recentlyFollowAlerted(db, pick.companies, now);
+  const targets = eligible(all, pick.region_impact ?? pick.region, now).filter((d) => !followed.has(d.token));
   if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
 
   const result = await sendPush(targets.map((d) => buildMessage(d.token, pick)));
@@ -161,6 +163,7 @@ async function recordSends(db: D1Database, targets: Device[], invalid: string[],
   for (let i = 0; i < invalid.length; i += 90) {
     const chunk = invalid.slice(i, i + 90);
     await db.prepare(`DELETE FROM devices WHERE token IN (${chunk.map((_, j) => `?${j + 1}`).join(',')})`).bind(...chunk).run();
+    await db.prepare(`DELETE FROM follows WHERE token IN (${chunk.map((_, j) => `?${j + 1}`).join(',')})`).bind(...chunk).run();
   }
   await db
     .prepare(`INSERT INTO source_state (source_id, last_fetch_at, last_ok_at) VALUES (?1, ?2, ?2) ON CONFLICT(source_id) DO UPDATE SET last_fetch_at = ?2, last_ok_at = ?2`)
@@ -188,7 +191,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
   const state = await db.prepare('SELECT last_error FROM source_state WHERE source_id = ?1').bind(stateId).first<{ last_error: string | null }>();
   if (state?.last_error === day) return { skipped: 'already sent today' };
 
-  const column = kind === 'morning' ? 'morning' : 'market_open';
+  const column = kind === 'morning' ? 'morning' : kind === 'evening' ? 'evening' : 'market_open';
   const audiences = DIGEST_AUDIENCES[kind];
   const devices = (await db.prepare(`SELECT token, region, quiet_hours FROM devices WHERE ${column} = 1`).all<Device>()).results
     .filter((d) => audiences.includes((d.region as Audience) ?? 'all'));
@@ -246,6 +249,21 @@ const REGION_FILTER: Record<Audience, string> = {
 
 async function digestStories(db: D1Database, kind: DigestKind, now: number, audience: Audience): Promise<DigestStory[]> {
   const cols = `title, summary, source_name AS source, COALESCE(region_impact, region) AS region`;
+  if (kind === 'evening') {
+    // Today's Indian market session (since 9:00 IST): closing reports and the biggest stories.
+    const { minutes } = istClock(now);
+    const { results } = await db
+      .prepare(
+        `SELECT ${cols} FROM stories
+         WHERE status = 'ready' AND summary IS NOT NULL AND relevance IN ('high', 'medium') AND published_at > ?1 AND published_at <= ?2
+           AND category IN ('markets', 'stocks', 'economy', 'policy', 'earnings', 'banking', 'commodities', 'currency')
+           ${REGION_FILTER.india}
+         ORDER BY CASE WHEN published_at > ?3 AND category = 'markets' THEN 0 WHEN relevance = 'high' THEN 1 ELSE 2 END, published_at DESC LIMIT 10`,
+      )
+      .bind(now - (minutes - 9 * 60) * 60_000, now, now - 45 * 60_000)
+      .all<DigestStory>();
+    return results;
+  }
   if (kind === 'morning') {
     // Overnight and early-morning news (last 14 hours), most relevant first.
     const { results } = await db
@@ -291,21 +309,23 @@ async function digestStories(db: D1Database, kind: DigestKind, now: number, audi
 }
 
 
-export interface DevicePrefs { token: string; platform: string; region: string; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean }
+export interface DevicePrefs { token: string; platform: string; region: string; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean }
 
 export async function upsertDevice(db: D1Database, d: DevicePrefs, now: number) {
   await db
     .prepare(
-      `INSERT INTO devices (token, platform, region, quiet_hours, morning, market_open, breaking, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
-       ON CONFLICT(token) DO UPDATE SET platform = ?2, region = ?3, quiet_hours = ?4, morning = ?5, market_open = ?6, breaking = ?7, updated_at = ?8
+      `INSERT INTO devices (token, platform, region, quiet_hours, morning, market_open, breaking, evening, follow_alerts, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?8, ?8)
+       ON CONFLICT(token) DO UPDATE SET platform = ?2, region = ?3, quiet_hours = ?4, morning = ?5, market_open = ?6, breaking = ?7, evening = ?9, follow_alerts = ?10, updated_at = ?8
        -- Phones re-register on every app start: only write when something changed (or once a week, to mark the phone as active).
        WHERE devices.platform IS NOT ?2 OR devices.region IS NOT ?3 OR devices.quiet_hours IS NOT ?4 OR devices.morning IS NOT ?5
-          OR devices.market_open IS NOT ?6 OR devices.breaking IS NOT ?7 OR devices.updated_at < ?8 - 604800000`,
+          OR devices.market_open IS NOT ?6 OR devices.breaking IS NOT ?7 OR devices.evening IS NOT ?9 OR devices.follow_alerts IS NOT ?10
+          OR devices.updated_at < ?8 - 604800000`,
     )
-    .bind(d.token, d.platform, d.region, d.quietHours ? 1 : 0, d.morning ? 1 : 0, d.marketOpen ? 1 : 0, d.breaking ? 1 : 0, now)
+    .bind(d.token, d.platform, d.region, d.quietHours ? 1 : 0, d.morning ? 1 : 0, d.marketOpen ? 1 : 0, d.breaking ? 1 : 0, now, d.evening ? 1 : 0, d.followAlerts ? 1 : 0)
     .run();
 }
 
 export async function deleteDevice(db: D1Database, token: string) {
   await db.prepare('DELETE FROM devices WHERE token = ?1').bind(token).run();
+  await db.prepare('DELETE FROM follows WHERE token = ?1').bind(token).run();
 }

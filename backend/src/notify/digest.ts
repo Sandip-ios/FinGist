@@ -1,6 +1,6 @@
 import { numbersIn, wordCount } from '../enrich/validate';
 
-export type DigestKind = 'morning' | 'market_open' | 'us_open';
+export type DigestKind = 'morning' | 'market_open' | 'evening' | 'us_open';
 /** Which markets a phone follows (its region setting). */
 export type Audience = 'india' | 'global' | 'all';
 
@@ -9,6 +9,7 @@ export interface DigestStory { title: string; summary: string; source: string; r
 export const DIGEST_TITLES: Record<DigestKind, string> = {
   morning: '☀️ Morning market mood',
   market_open: '📈 Indian market open',
+  evening: '🌆 Market close: today in 30 seconds',
   us_open: '🇺🇸 Wall Street open',
 };
 
@@ -16,6 +17,7 @@ export const DIGEST_TITLES: Record<DigestKind, string> = {
 export const DIGEST_AUDIENCES: Record<DigestKind, Audience[]> = {
   morning: ['india', 'global', 'all'],
   market_open: ['india', 'all'],
+  evening: ['india', 'all'],
   us_open: ['global', 'all'],
 };
 
@@ -31,6 +33,7 @@ export function digestPrompt(kind: DigestKind, stories: DigestStory[], audience:
     'morning:global': 'Task: a "morning market mood" note on world markets: how US and European markets closed overnight and the main global market news.',
     'morning:all': 'Task: a "morning market mood" note before the Indian market opens: the main overnight global cues and the key Indian market news.',
     market_open: 'Task: a "market open" note: how Indian markets (Sensex/Nifty) opened today and the main reason, based on the stories.',
+    evening: 'Task: an "evening market wrap" after the Indian market close: how Sensex/Nifty ended today and the one or two most important stories of the day.',
     us_open: 'Task: a "Wall Street open" note: how US stocks (Dow, S&P 500, Nasdaq) opened today and the main reason, based on the stories.',
   };
   const task = kind === 'morning' ? tasks[`morning:${audience}`] : tasks[kind];
@@ -75,6 +78,7 @@ export function nyClock(now: number): { minutes: number; weekday: number; day: s
  * Scheduled notes due now (weekdays only). Windows let a missed cron run catch up.
  * - morning: 8:40–9:10 IST, before NSE/BSE open (9:15)
  * - market_open: 9:30–10:00 IST, after the Indian open
+ * - evening: 15:45–16:15 IST, after the NSE/BSE close (15:30)
  * - us_open: 9:50–10:20 New York time, after the NYSE open (9:30)
  */
 export function dueDigests(now: number): DigestKind[] {
@@ -83,6 +87,7 @@ export function dueDigests(now: number): DigestKind[] {
   if (ist.weekday >= 1 && ist.weekday <= 5) {
     if (ist.minutes >= 8 * 60 + 40 && ist.minutes < 9 * 60 + 10) due.push('morning');
     if (ist.minutes >= 9 * 60 + 30 && ist.minutes < 10 * 60) due.push('market_open');
+    if (ist.minutes >= 15 * 60 + 45 && ist.minutes < 16 * 60 + 15) due.push('evening');
   }
   const ny = nyClock(now);
   if (ny.weekday >= 1 && ny.weekday <= 5 && ny.minutes >= 9 * 60 + 50 && ny.minutes < 10 * 60 + 20) due.push('us_open');

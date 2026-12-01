@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAlerts } from '../lib/alerts';
+import { useFollows } from '../lib/follows';
 import { clearAppCache } from '../lib/cache';
 import { config } from '../lib/config';
 import type { RegionFilter } from '../lib/types';
@@ -94,6 +95,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   const st = styles(t);
   const insets = useSafeAreaInsets();
   const alerts = useAlerts();
+  const follows = useFollows();
   const queryClient = useQueryClient();
   const { mode, setMode } = useThemeMode();
   const [testing, setTesting] = useState(false);
@@ -203,7 +205,16 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
                   <View style={st.divider} />
                   <SettingRow {...rt} icon="trending-up" label="Market open" sub={MARKET_OPEN_SUB[alerts.prefs.region]} right={<Toggle value={alerts.prefs.marketOpen} onChange={(v) => { void alerts.update({ marketOpen: v }); }} />} />
                   <View style={st.divider} />
-                  <SettingRow {...rt} icon="flash" label="Breaking news" sub="Important stories during the day" right={<Toggle value={alerts.prefs.breaking} onChange={(v) => { void alerts.update({ breaking: v }); }} />} />
+                  {alerts.prefs.region !== 'global' && (
+                    <>
+                      <View style={st.divider} />
+                      <SettingRow {...rt} icon="partly-sunny" label="Evening wrap" sub="Weekdays about 3:50 pm, after NSE/BSE close" right={<Toggle value={alerts.prefs.evening} onChange={(v) => { void alerts.update({ evening: v }); }} />} />
+                    </>
+                  )}
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="flash" label="Breaking news" sub="Major news at once, other important news spaced out" right={<Toggle value={alerts.prefs.breaking} onChange={(v) => { void alerts.update({ breaking: v }); }} />} />
+                  <View style={st.divider} />
+                  <SettingRow {...rt} icon="star" label="Companies you follow" sub={follows.list.length ? `News about ${follows.list.length} ${follows.list.length === 1 ? 'company' : 'companies'}` : 'Follow companies from Search or the ⭐ Following tab'} right={<Toggle value={alerts.prefs.followAlerts} onChange={(v) => { void alerts.update({ followAlerts: v }); }} />} />
                   <View style={st.divider} />
                   <SettingRow {...rt} icon="moon" label="Quiet hours" sub="No alerts from 10 pm to 7 am" right={<Toggle value={alerts.prefs.quietHours} onChange={(v) => { void alerts.update({ quietHours: v }); }} />} />
                   {__DEV__ && (
@@ -220,6 +231,23 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
               {alerts.error ?? 'All alerts follow your All / India / Global choice. Major news comes at once; other important news is spaced out so you are not flooded. Turn off any type at any time.'}
             </Text>
           </View>
+
+          {follows.list.length > 0 && (
+            <View>
+              <Text style={st.section}>Following</Text>
+              <View style={[st.group, { padding: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }]}>
+                {follows.list.map((c) => (
+                  <View key={c.name} style={[st.followChip, { backgroundColor: t.chip }]}>
+                    <Ionicons name="star" size={12} color={accent} />
+                    <Text style={[st.followChipText, { color: t.chipText }]} numberOfLines={1}>{c.name}</Text>
+                    <Pressable onPress={() => follows.remove(c.name)} hitSlop={8} accessibilityLabel={`Unfollow ${c.name}`}>
+                      <Ionicons name="close" size={14} color={t.textMuted} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
 
           <View>
             <Text style={st.section}>Appearance</Text>
@@ -301,6 +329,8 @@ const styles = (t: Theme) =>
     rowSub: { fontSize: 12.5, color: t.textMuted, marginTop: 1 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.border, marginLeft: 58 },
     note: { color: t.textMuted, fontSize: 12.5, marginTop: 8, marginLeft: 4 },
+    followChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, maxWidth: '100%' },
+    followChipText: { fontWeight: '700', fontSize: 13.5, flexShrink: 1 },
     segment: { flexDirection: 'row', backgroundColor: t.tabIdle, borderRadius: 10, padding: 2 },
     segItem: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
     segText: { fontSize: 12, fontWeight: '700' },

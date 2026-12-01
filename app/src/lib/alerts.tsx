@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Platform } from 'react-native';
 import { removeDevice, saveDevice, sendTestAlert, type TestAlertResult } from './api';
 import { config } from './config';
+import { useFollows } from './follows';
 import type { RegionFilter } from './types';
 
 const KEY = 'fingist.alerts.v1';
@@ -18,13 +19,16 @@ export interface AlertPrefs {
   morning: boolean;
   marketOpen: boolean;
   breaking: boolean;
+  evening: boolean;
+  /** Alerts about the companies the person follows. */
+  followAlerts: boolean;
   token: string | null;
   /** Whether the one-time "turn on alerts?" card was already shown. */
   promptSeen: boolean;
   opens: number;
 }
 
-const DEFAULTS: AlertPrefs = { enabled: false, region: 'all', quietHours: true, morning: true, marketOpen: true, breaking: true, token: null, promptSeen: false, opens: 0 };
+const DEFAULTS: AlertPrefs = { enabled: false, region: 'all', quietHours: true, morning: true, marketOpen: true, breaking: true, evening: true, followAlerts: true, token: null, promptSeen: false, opens: 0 };
 
 /** Rejects with `message` if `work` takes longer than `ms`, so a stuck step can't hang the app. */
 function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
@@ -34,7 +38,13 @@ function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<
   });
 }
 
-const devicePrefs = (p: AlertPrefs) => ({ region: p.region, quietHours: p.quietHours, morning: p.morning, marketOpen: p.marketOpen, breaking: p.breaking });
+/** Followed company names, once loaded from the phone (left out before that, so the server keeps its copy). */
+let followNames: string[] | undefined;
+
+const devicePrefs = (p: AlertPrefs) => ({
+  region: p.region, quietHours: p.quietHours, morning: p.morning, marketOpen: p.marketOpen, breaking: p.breaking,
+  evening: p.evening, followAlerts: p.followAlerts, ...(followNames ? { follows: followNames } : {}),
+});
 
 // Show alerts as banners even while the app is open.
 Notifications.setNotificationHandler({
@@ -64,7 +74,7 @@ interface Alerts {
   error: string | null;
   /** Turn alerts on (asks for permission) or off. */
   setEnabled: (on: boolean) => Promise<boolean>;
-  update: (p: Partial<Pick<AlertPrefs, 'region' | 'quietHours' | 'morning' | 'marketOpen' | 'breaking'>>) => Promise<void>;
+  update: (p: Partial<Pick<AlertPrefs, 'region' | 'quietHours' | 'morning' | 'marketOpen' | 'breaking' | 'evening' | 'followAlerts'>>) => Promise<void>;
   markPromptSeen: () => void;
   /**
    * First launch only: ask for notification permission and switch all alert types on if allowed.
@@ -104,6 +114,16 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
       }
     }, 500);
   }, []);
+
+  // Followed companies go to the server with the alert settings; send again whenever the list changes.
+  const follows = useFollows();
+  const followKey = follows.loaded ? follows.list.map((c) => c.name).join('|') : null;
+  useEffect(() => {
+    if (followKey === null) return;
+    const first = followNames === undefined;
+    followNames = followKey ? followKey.split('|') : [];
+    if (!first || latest.current.token) syncSoon();
+  }, [followKey, syncSoon]);
 
   // Load saved settings, count app opens, and refresh the token on every start (tokens can change).
   useEffect(() => {
@@ -150,7 +170,7 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [change]);
 
-  const update = useCallback(async (patch: Partial<Pick<AlertPrefs, 'region' | 'quietHours' | 'morning' | 'marketOpen' | 'breaking'>>) => {
+  const update = useCallback(async (patch: Partial<Pick<AlertPrefs, 'region' | 'quietHours' | 'morning' | 'marketOpen' | 'breaking' | 'evening' | 'followAlerts'>>) => {
     setError(null);
     change((prev) => ({ ...prev, ...patch }));
     syncSoon();

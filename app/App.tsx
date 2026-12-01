@@ -12,6 +12,7 @@ import { FeedScreen } from './src/components/FeedScreen';
 import { IntroSplash } from './src/components/IntroSplash';
 import { AlertsProvider } from './src/lib/alerts';
 import { BookmarksProvider } from './src/lib/bookmarks';
+import { FollowsProvider } from './src/lib/follows';
 import { TourProvider } from './src/lib/tour';
 import { NEWS_CACHE_KEY } from './src/lib/cache';
 import { ThemeModeProvider } from './src/lib/themeMode';
@@ -79,11 +80,13 @@ function AppContent() {
       >
         <StatusBar style={t.isDark ? 'light' : 'dark'} />
         <BookmarksProvider>
+          <FollowsProvider>
           <AlertsProvider>
             <TourProvider>
               <FeedScreen />
             </TourProvider>
           </AlertsProvider>
+          </FollowsProvider>
         </BookmarksProvider>
         <IntroSplash ready={restored} />
       </PersistQueryClientProvider>
