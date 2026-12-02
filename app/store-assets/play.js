@@ -30,20 +30,23 @@ const base = `*{box-sizing:border-box}html,body{margin:0;overflow:hidden;font-fa
 .orb{position:absolute;border-radius:50%;filter:blur(90px)}
 em{font-style:normal;background:linear-gradient(90deg,#a3e635,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}`;
 
-const phoneHtml = ([label, head, sub], shot, i) => `<!doctype html><html><head><meta charset="utf-8"><style>${base}
+// The app screen fills most of the image: short header (label + 2-line headline), screen below it, nothing cut off.
+const ASPECT = 2000 / 923 - STATUS_BAR;          // height / width of the screenshot after trimming the status bar
+const CARD_TOP = 300, CARD_BOTTOM_GAP = 28;
+const CARD_H = 1920 - CARD_TOP - CARD_BOTTOM_GAP, CARD_W = Math.round(CARD_H / ASPECT);
+const phoneHtml = ([label, head], shot, i) => `<!doctype html><html><head><meta charset="utf-8"><style>${base}
 html,body{width:1080px;height:1920px}
-.o1{width:700px;height:700px;background:#84cc16;opacity:.2;left:${i % 2 ? 480 : -300}px;top:-300px}
-.o2{width:900px;height:900px;background:#2f6bff;opacity:.33;left:${i % 2 ? -400 : 420}px;top:1000px}
-.top{position:absolute;top:84px;left:0;right:0;text-align:center;color:#fff}
-.label{display:inline-flex;align-items:center;gap:10px;padding:11px 24px;border-radius:40px;background:rgba(132,204,22,.14);border:2px solid rgba(132,204,22,.45);color:#a3e635;font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase}
-.label i{width:10px;height:10px;border-radius:50%;background:#a3e635;box-shadow:0 0 12px #a3e635}
-h1{font-size:86px;line-height:1.04;font-weight:800;letter-spacing:-2.4px;margin:30px 40px 0}
-p{font-size:34px;line-height:1.35;color:#b9c6f5;font-weight:500;margin:24px 0 0}
-.card{position:absolute;left:50%;transform:translateX(-50%);top:640px;width:640px;height:1220px;border-radius:44px;overflow:hidden;background:#fff;
-  box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 8px rgba(255,255,255,.08)}
+.o1{width:700px;height:700px;background:#84cc16;opacity:.2;left:${i % 2 ? 480 : -300}px;top:-320px}
+.o2{width:900px;height:900px;background:#2f6bff;opacity:.35;left:${i % 2 ? -420 : 440}px;top:900px}
+.top{position:absolute;top:46px;left:0;right:0;text-align:center;color:#fff}
+.label{display:inline-flex;align-items:center;gap:10px;padding:9px 22px;border-radius:40px;background:rgba(132,204,22,.14);border:2px solid rgba(132,204,22,.45);color:#a3e635;font-size:24px;font-weight:700;letter-spacing:3px;text-transform:uppercase}
+.label i{width:9px;height:9px;border-radius:50%;background:#a3e635;box-shadow:0 0 12px #a3e635}
+h1{font-size:78px;line-height:1.02;font-weight:800;letter-spacing:-2.2px;margin:18px 30px 0}
+.card{position:absolute;left:50%;transform:translateX(-50%);top:${CARD_TOP}px;width:${CARD_W}px;height:${CARD_H}px;border-radius:46px;overflow:hidden;background:#fff;
+  box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 8px rgba(255,255,255,.09)}
 .card img{width:100%;display:block;margin-top:-${STATUS_BAR * 100}%}
 </style></head><body><div class="bg"></div><div class="orb o1"></div><div class="orb o2"></div>
-<div class="top"><div class="label"><i></i>${label}</div><h1>${head}</h1><p>${sub}</p></div>
+<div class="top"><div class="label"><i></i>${label}</div><h1>${head}</h1></div>
 <div class="card"><img src="${img(path.join(dir, shot))}"></div></body></html>`;
 
 const featureHtml = `<!doctype html><html><head><meta charset="utf-8"><style>${base}
