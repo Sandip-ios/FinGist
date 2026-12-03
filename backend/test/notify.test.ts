@@ -23,13 +23,18 @@ describe('time helpers', () => {
 describe('eligible', () => {
   it('matches region', () => {
     const ds = [dev({ token: 'a', region: 'all' }), dev({ token: 'b', region: 'india' }), dev({ token: 'c', region: 'global' })];
-    expect(eligible(ds, 'india', DAY_IST).map((d) => d.token)).toEqual(['a', 'b']);
-    expect(eligible(ds, 'global', DAY_IST).map((d) => d.token)).toEqual(['a', 'c']);
-    expect(eligible(ds, 'both', DAY_IST).map((d) => d.token)).toEqual(['a', 'b', 'c']);
+    const story = (region: string, region_impact: string | null) => ({ region, region_impact });
+    expect(eligible(ds, story('india', 'india'), DAY_IST).map((d) => d.token)).toEqual(['a', 'b']);
+    expect(eligible(ds, story('global', 'global'), DAY_IST).map((d) => d.token)).toEqual(['a', 'c']);
+    expect(eligible(ds, story('india', 'both'), DAY_IST).map((d) => d.token)).toEqual(['a', 'b', 'c']);
+    // Same as the home feed: Indian source with global impact shows under India AND Global.
+    expect(eligible(ds, story('india', 'global'), DAY_IST).map((d) => d.token)).toEqual(['a', 'b', 'c']);
+    expect(eligible(ds, story('global', 'india'), DAY_IST).map((d) => d.token)).toEqual(['a', 'b', 'c']);
+    expect(eligible(ds, story('global', null), DAY_IST).map((d) => d.token)).toEqual(['a', 'c']);
   });
   it('respects quiet hours', () => {
     const ds = [dev({ token: 'quiet' }), dev({ token: 'night-owl', quiet_hours: 0 })];
-    expect(eligible(ds, 'india', NIGHT_IST).map((d) => d.token)).toEqual(['night-owl']);
+    expect(eligible(ds, { region: 'india', region_impact: 'india' }, NIGHT_IST).map((d) => d.token)).toEqual(['night-owl']);
   });
 });
 

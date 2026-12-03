@@ -4,6 +4,7 @@ import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDa
 import { jaccard, titleTokens } from '../ingest/dedupe';
 import { recentlyFollowAlerted } from './follow';
 import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
+import { inRegion, regionSql, type RegionTagged } from '../data/region';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
@@ -19,16 +20,17 @@ const TOTAL = 'total';
 interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null; companies?: string | null; alert_level?: string | null }
 interface Device { token: string; region: string; quiet_hours: number; morning?: number; market_open?: number; breaking?: number }
 
-/** Phones that want this story: region match and not in quiet hours. There is no fixed daily limit. */
-export function eligible(devices: Device[], storyRegion: string, now: number): Device[] {
+/**
+ * Phones that want this story: its region matches the phone's India / Global / All choice (the same rule as
+ * the home feed filter), and the phone is not in quiet hours. There is no fixed daily limit.
+ */
+export function eligible(devices: Device[], story: RegionTagged, now: number): Device[] {
   const quiet = inQuietHours(now);
-  return devices.filter((d) => {
-    if (d.region === 'india' && storyRegion === 'global') return false;
-    if (d.region === 'global' && storyRegion === 'india') return false;
-    if (quiet && d.quiet_hours) return false;
-    return true;
-  });
+  return devices.filter((d) => inRegion(d.region, story) && !(quiet && d.quiet_hours));
 }
+
+/** For notes written for everyone (market open, evening wrap): every region matches. */
+const ANY_REGION: RegionTagged = { region: 'both', region_impact: 'both' };
 
 /**
  * Pacing, so people get every important story without being flooded:
@@ -129,7 +131,7 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
 
   const all = (await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results;
   const followed = await recentlyFollowAlerted(db, pick.companies, now);
-  const targets = eligible(all, pick.region_impact ?? pick.region, now).filter((d) => !followed.has(d.token));
+  const targets = eligible(all, pick, now).filter((d) => !followed.has(d.token));
   if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
 
   const result = await sendPush(targets.map((d) => buildMessage(d.token, pick)));
@@ -207,7 +209,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
     if (stories.length < 2) { out[audience] = { skipped: 'not enough stories yet' }; continue; }
     anyStories = true;
     const body = await composeNote(gemini, kind, stories, audience);
-    const targets = eligible(group, 'both', now);
+    const targets = eligible(group, ANY_REGION, now);
     if (!targets.length) { out[audience] = { body, sent: 0 }; continue; }
     const msgs: PushMessage[] = targets.map((d) => ({ to: d.token, title: DIGEST_TITLES[kind], body, data: { type: kind }, sound: 'default', channelId: 'breaking', priority: 'high' }));
     const result = await sendPush(msgs);
@@ -236,9 +238,10 @@ async function composeNote(gemini: GeminiConfig, kind: DigestKind, stories: Dige
   return top.length > 170 ? `${top.slice(0, 167)}…` : top;
 }
 
+// Same India / Global rule as the home feed.
 const REGION_FILTER: Record<Audience, string> = {
-  india: `AND COALESCE(region_impact, region) IN ('india', 'both')`,
-  global: `AND COALESCE(region_impact, region) IN ('global', 'both')`,
+  india: `AND ${regionSql("'india'")}`,
+  global: `AND ${regionSql("'global'")}`,
   all: '',
 };
 

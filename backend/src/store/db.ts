@@ -1,4 +1,5 @@
 import { companyWords, followKey } from '../data/companyKey';
+import { regionSql } from '../data/region';
 import { CATEGORY_DEFAULT_TOPIC, IMAGE_TOPIC_IDS, isImageTopic, type ImageTopic } from '../data/imageTopics';
 import { pickPhoto, type Photo } from '../enrich/photos';
 import type { Category, Enrichment, Story } from '../types';
@@ -144,7 +145,7 @@ export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<strin
   const where = [`status = 'ready'`, `summary IS NOT NULL`, `COALESCE(relevance, 'medium') != 'low'`];
   const binds: (string | number)[] = [];
   if (q.before) { binds.push(q.before); where.push(`feed_at < ?${binds.length}`); }
-  if (q.region) { binds.push(q.region); where.push(`(region = ?${binds.length} OR region_impact = ?${binds.length} OR region_impact = 'both')`); }
+  if (q.region) { binds.push(q.region); where.push(regionSql(`?${binds.length}`)); }
   if (q.category) { binds.push(q.category); where.push(`category = ?${binds.length}`); }
   binds.push(q.limit);
   const { results } = await db
