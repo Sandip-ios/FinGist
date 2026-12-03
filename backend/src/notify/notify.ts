@@ -6,6 +6,7 @@ import { recentlyFollowAlerted } from './follow';
 import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 import { inRegion, regionSql, type RegionTagged } from '../data/region';
 import { recentAlerts } from '../store/db';
+import { composeNumbers, numbersMessage, NUMBERS_KINDS, type NumbersKind } from './marketNumbers';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
@@ -203,13 +204,17 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
     if (kind === 'morning' && stories.length < 2 && audience !== 'all') stories = await digestStories(db, kind, now, 'all');
     if (stories.length < 2) { out[audience] = { skipped: 'not enough stories yet' }; continue; }
     anyStories = true;
-    const body = await composeNote(gemini, kind, stories, audience);
+    const note = await composeNote(gemini, kind, stories, audience);
+    // Market open / close: compact numbers style when the news reports the index moves.
+    const isNumbers = (NUMBERS_KINDS as string[]).includes(kind);
+    const numbers = isNumbers ? await composeNumbers(gemini, kind as NumbersKind, stories) : null;
+    const { title, body } = numbers ? numbersMessage(kind as NumbersKind, numbers, note) : { title: DIGEST_TITLES[kind], body: note };
     const targets = eligible(group, ANY_REGION, now);
-    if (!targets.length) { out[audience] = { body, sent: 0 }; continue; }
-    const msgs: PushMessage[] = targets.map((d) => ({ to: d.token, title: DIGEST_TITLES[kind], body, data: { type: kind }, sound: 'default', channelId: 'breaking', priority: 'high' }));
+    if (!targets.length) { out[audience] = { title, body, sent: 0 }; continue; }
+    const msgs: PushMessage[] = targets.map((d) => ({ to: d.token, title, body, data: { type: kind }, sound: 'default', channelId: 'breaking', priority: 'high' }));
     const result = await sendPush(msgs);
     await recordSends(db, targets, result.invalid, now);
-    out[audience] = { body, targets: targets.length, sent: result.sent, errors: result.errors.slice(0, 3) };
+    out[audience] = { title, body, targets: targets.length, sent: result.sent, errors: result.errors.slice(0, 3) };
   }
   // Mark as done for today once a note could be written (otherwise keep trying within the window).
   if (anyStories) {
