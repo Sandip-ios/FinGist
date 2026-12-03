@@ -3,10 +3,10 @@ import type { GeminiConfig } from '../enrich/gemini';
 import { inQuietHours, sendPush, type PushMessage } from './push';
 import { isSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 
-/** Usually at most one alert per followed company per phone in this many hours… */
-export const FOLLOW_GAP_HOURS = 4;
-/** …but a big event about it (major alert level or high relevance) only needs this gap, so it is never held back. */
-export const FOLLOW_URGENT_GAP_MIN = 15;
+/**
+ * Every new development about a followed company is sent. Repeats of the same event are stopped by the
+ * same-event check (sameEvent.ts), not by a time gap, so no update is held back.
+ */
 export const MAX_FOLLOWS = 50;
 
 /** Cleans the list a phone sends into follow keys (see companyKey.ts): no duplicates, at most 50. */
@@ -79,14 +79,12 @@ export function storyKeys(s: Pick<FollowStory, 'title' | 'companies'>): { main: 
   return { main, mentioned };
 }
 
-/** Which followers of a story should get it now: one alert per phone, spaced per company unless the news is big. */
+/** Which followers of a story should get it now: one alert per phone per story, quiet hours respected. */
 export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'alert_sent' | 'relevance' | 'alert_level'>, now: number): Follower[] {
   const quiet = inQuietHours(now);
   const seen = new Set<string>();
-  const gap = isUrgent(story) ? FOLLOW_URGENT_GAP_MIN * 60_000 : FOLLOW_GAP_HOURS * 3_600_000;
   return followers.filter((f) => {
     if (seen.has(f.token)) return false;
-    if (now - f.last_alert_at < gap) return false;
     if (quiet && f.quiet_hours) return false;
     // Already sent to everyone as a news alert: don't send it twice.
     if (story.alert_sent && f.breaking) return false;
@@ -100,7 +98,7 @@ export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'a
  * general relevance (a small company's news matters to the people who follow it):
  * - the company is the story's main subject: alert;
  * - the company is only named in the headline: alert unless the story is low relevance.
- * Usually one alert per company per phone every 4 hours, but big news about it always goes out.
+ * Every new development is sent; only repeats of an event already alerted (same news, no new facts) are skipped.
  */
 export async function followOnce(db: D1Database, gemini?: GeminiConfig, now = Date.now()) {
   const { results: stories } = await db

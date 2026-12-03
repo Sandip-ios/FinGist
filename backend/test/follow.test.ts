@@ -14,15 +14,9 @@ describe('follow companies', () => {
       .toEqual(['paras defence', 'idfc first', 'state bank', 'india cements', 'bank baroda', 'bank india', 'coal india']);
     expect(normalizeFollows('nope')).toBeNull();
   });
-  it('sends one alert per phone, spaced 4 hours per company, quiet at night', () => {
-    expect(pickFollowers([f('a'), f('a', { name: 'tata steel' }), f('b', { last_alert_at: DAY_IST - 3_600_000 }), f('c', { last_alert_at: DAY_IST - 5 * 3_600_000 })], { alert_sent: 0 }, DAY_IST).map((x) => x.token)).toEqual(['a', 'c']);
+  it('sends every update: one alert per phone per story, no time gap, quiet at night', () => {
+    expect(pickFollowers([f('a'), f('a', { name: 'tata steel' }), f('b', { last_alert_at: DAY_IST - 60_000 })], { alert_sent: 0 }, DAY_IST).map((x) => x.token)).toEqual(['a', 'b']);
     expect(pickFollowers([f('a'), f('b', { quiet_hours: 0 })], { alert_sent: 0 }, NIGHT_IST).map((x) => x.token)).toEqual(['b']);
-  });
-  it('never holds back big news about a followed company', () => {
-    const recent = [f('a', { last_alert_at: DAY_IST - 30 * 60_000 })];
-    expect(pickFollowers(recent, { alert_sent: 0, relevance: 'medium', alert_level: 'none' }, DAY_IST)).toEqual([]);
-    expect(pickFollowers(recent, { alert_sent: 0, relevance: 'high', alert_level: 'notable' }, DAY_IST).map((x) => x.token)).toEqual(['a']);
-    expect(pickFollowers([f('a', { last_alert_at: DAY_IST - 5 * 60_000 })], { alert_sent: 0, alert_level: 'major' }, DAY_IST)).toEqual([]);
   });
   it('finds companies named in the headline as well as tagged ones', () => {
     const k = storyKeys({ title: 'Axis Bank, State Bank of India lead banking rally', companies: JSON.stringify([{ name: 'Axis Bank Ltd' }]) });

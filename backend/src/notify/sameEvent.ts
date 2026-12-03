@@ -10,20 +10,33 @@ export const SAME_EVENT_WINDOW_MS = 48 * 3_600_000;
 const firstSentence = (s: string | null) => (s ?? '').split(/(?<=[.!?])\s+/)[0] ?? '';
 const eventTokens = (a: AlertText) => titleTokens(`${a.title} ${firstSentence(a.summary)}`);
 
-/** Cheap check: nearly the same headline, or the same words in headline + first summary sentence. */
+/**
+ * Cheap check for near-copies only: almost the same headline, or almost the same headline + first sentence.
+ * Anything less similar goes to the AI check, so a follow-up with new facts is never blocked by word overlap.
+ */
 export function looksLikeSameEvent(c: AlertText, sent: AlertText[]): boolean {
   const t = titleTokens(c.title);
   const e = eventTokens(c);
-  return sent.some((a) => jaccard(t, titleTokens(a.title)) >= 0.35 || jaccard(e, eventTokens(a)) >= 0.3);
+  return sent.some((a) => jaccard(t, titleTokens(a.title)) >= 0.6 || jaccard(e, eventTokens(a)) >= 0.55);
 }
 
-export const SAME_EVENT_SYSTEM = `You stop a market news app from sending the same alert twice.
+export const SAME_EVENT_SYSTEM = `You stop a market news app from sending the same alert twice, without ever hiding real news.
 You get a NEW story and a numbered list of alerts SENT in the last two days.
-same_event = true when the new story is about an event already covered by a sent alert, even if the wording or publisher differs,
-including follow-ups, reactions, tributes, explainers or "what happens next" pieces about that same event
-(for example: several stories about one person's death, one deal, one rate decision or one results announcement).
-same_event = false when the new story reports a genuinely new development: a different event, a new decision, new figures,
-or a clearly later stage (for example a deal being approved after it was announced).
+
+same_event = true ONLY if the new story adds no new information to an event a sent alert already reported:
+the same news from another publisher or in other words, tributes, profiles, explainers, opinion or background pieces,
+and "what it means" / "what happens next" pieces that do not report any new fact.
+
+same_event = false if the new story reports anything new, even about the same company, person or incident:
+a new decision, announcement, statement or appointment; new numbers (a share price move, results, amounts, dates);
+a market reaction with figures; a next step (approval, filing, closing, launch, cancellation); or a different event.
+When in doubt, answer false: a missed alert is worse than an extra one.
+
+Examples, where SENT is "X Ltd announces merger with Y":
+- "X and Y merger: what it means for shareholders" (no new fact) -> true
+- "X shares jump 8% after merger announcement" (new figure) -> false
+- "Regulator approves X-Y merger" (next step) -> false
+
 Return JSON {"same_event": true|false, "matches": <number of the matching sent alert, or null>}.`;
 
 const SCHEMA = {

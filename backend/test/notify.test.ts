@@ -91,16 +91,12 @@ describe('alert pacing', () => {
   });
   const sent = (title: string, minsAgo: number, companies: string[] = [], summary: string | null = null) => ({ title, summary, notified_at: DAY_IST - minsAgo * 60_000, companies: JSON.stringify(companies.map((name) => ({ name }))) });
 
-  it('skips the same event reported with other words', () => {
-    const before = [sent('Adani Group targets Rs 2.2 lakh crore capex investment in FY27', 30, ['Adani Group'])];
-    expect(isRepeat(c('Adani Group plans 2.2 trillion capex in FY27, eyes airport business', 'notable', ['Adani Group']), before, DAY_IST)).toBe(true);
-    expect(isRepeat(c('RBI cuts repo rate by 25 basis points', 'major'), before, DAY_IST)).toBe(false);
-  });
-  it('lets major news about the same company through, but not another notable story within 3 hours', () => {
-    const before = [sent('Tata Motors Q2 profit rises 20%', 60, ['Tata Motors'])];
-    expect(isRepeat(c('Tata Motors shares crash 15% after JLR cyber attack', 'major', ['Tata Motors']), before, DAY_IST)).toBe(false);
-    expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), before, DAY_IST)).toBe(true);
-    expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), [sent('Tata Motors Q2 profit rises 20%', 240, ['Tata Motors'])], DAY_IST)).toBe(false);
+  it('blocks only near-copies without AI; updates about the same company are not blocked by words', () => {
+    const before = [sent('Tata Steel scraps Rs 28,000 crore APL Apollo asset sale', 30, ['Tata Steel'], 'Tata Steel board has terminated the 28,000 crore sale to APL Apollo.')];
+    expect(isRepeat(c('Tata Steel scraps Rs 28,000-crore APL Apollo asset sale', 'notable', ['Tata Steel']), before)).toBe(true);
+    expect(isRepeat(c('Tata Steel shares fall 4% after scrapping APL Apollo deal', 'notable', ['Tata Steel']), before)).toBe(false);
+    expect(isRepeat(c('Tata Steel launches new product line', 'notable', ['Tata Steel']), before)).toBe(false);
+    expect(isRepeat(c('RBI cuts repo rate by 25 basis points', 'major'), before)).toBe(false);
   });
 });
 
@@ -110,9 +106,9 @@ describe('same event, different words', () => {
     { title: '11:11 | Warren Buffett has died at 96', summary: 'Legendary investor and Berkshire Hathaway head Warren Buffett has died at 96.' },
     { title: '"Even oracles are mortal": tributes pour in', summary: 'Warren Buffett, the influential investor known as the Oracle of Omaha, has passed away at age 96.' },
   ];
-  it('catches near-identical wording without AI', () => {
+  it('catches near-copies without AI and leaves the rest to the AI check', () => {
     expect(looksLikeSameEvent(later[0]!, [buffett])).toBe(true);
-    expect(looksLikeSameEvent(later[1]!, [buffett])).toBe(true);
+    expect(looksLikeSameEvent(later[1]!, [buffett])).toBe(false);
   });
   it('asks the AI for differently worded coverage, and trusts its answer', async () => {
     const story = { title: "Who'll get Warren Buffett's $158 billion fortune?", summary: 'Warren Buffett passed away on Tuesday at the age of 96, leaving behind his fortune.' };

@@ -47,28 +47,14 @@ export function notableGapMinutes(sentToday: number): number | null {
 
 interface SentAlert { title: string; summary: string | null; companies: string | null; notified_at: number }
 
-const companyNames = (json: string | null | undefined): string[] => {
-  try {
-    return (JSON.parse(json ?? '[]') as { name?: string }[]).map((c) => (c.name ?? '').toLowerCase()).filter(Boolean);
-  } catch {
-    return [];
-  }
-};
 
 /**
- * Quick repeat check (no AI): similar headline or first summary sentence in the last 48 hours, or
- * (for non-major news) an alert about the same company in the last 3 hours. Differently worded
- * coverage of the same event is caught afterwards by isSameEvent (AI).
+ * Quick repeat check (no AI): a near-copy of an alert sent in the last 48 hours. Everything else is
+ * decided by isSameEvent (AI), which only blocks stories that add nothing new, so updates about the
+ * same company or incident always go out.
  */
-export function isRepeat(c: Candidate, sent: SentAlert[], now: number): boolean {
-  if (looksLikeSameEvent(c, sent)) return true;
-  if (c.alert_level === 'major') return false;
-  const mine = companyNames(c.companies);
-  return sent.some((a) => {
-    if (now - a.notified_at > 3 * 3_600_000) return false;
-    const theirs = companyNames(a.companies);
-    return mine.some((m) => theirs.includes(m));
-  });
+export function isRepeat(c: Candidate, sent: SentAlert[]): boolean {
+  return looksLikeSameEvent(c, sent);
 }
 
 export function buildMessage(token: string, c: Candidate): PushMessage {
@@ -120,7 +106,7 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   let pick: Candidate | undefined;
   const repeats: string[] = [];
   for (const c of candidates) {
-    if (isRepeat(c, sent, now)) { repeats.push(c.id); continue; }
+    if (isRepeat(c, sent)) { repeats.push(c.id); continue; }
     if (c.alert_level !== 'major' && !notableAllowed) continue; // may still go out later while fresh
     // Same event as an earlier alert, worded differently (e.g. several publishers' headlines about one death)?
     if (await isSameEvent(c, sent, cfg.gemini)) { repeats.push(c.id); continue; }
