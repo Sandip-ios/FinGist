@@ -1,6 +1,6 @@
 import { companyWords, followKey } from '../data/companyKey';
 import { regionSql } from '../data/region';
-import { CATEGORY_DEFAULT_TOPIC, IMAGE_TOPIC_IDS, isImageTopic, type ImageTopic } from '../data/imageTopics';
+import { CATEGORY_DEFAULT_TOPIC, IMAGE_TOPIC_IDS, IMAGE_TOPICS, isImageTopic, type ImageTopic } from '../data/imageTopics';
 import { pickPhoto, type Photo } from '../enrich/photos';
 import type { Category, Enrichment, Story } from '../types';
 
@@ -291,12 +291,13 @@ export async function getPhotoCache(db: D1Database): Promise<Map<string, Photo[]
 
 /** Topics with no photos yet come first, then the oldest; failed topics wait 6 hours. */
 export async function topicsToRefresh(db: D1Database, now: number, maxAgeMs: number, limit: number, priority: Set<string> = new Set()): Promise<ImageTopic[]> {
-  const { results } = await db.prepare('SELECT topic, fetched_at, photos, last_error FROM image_cache').all<{ topic: string; fetched_at: number; photos: string; last_error: string | null }>();
-  const known = new Map(results.map((r) => [r.topic, r]));
+  const { results } = await db.prepare('SELECT topic, fetched_at, photos, last_error, query FROM image_cache').all<{ topic: string; fetched_at: number; photos: string; last_error: string | null; query: string | null }>();
+  // Search words changed in code (or saved before they were recorded): treat as missing, so it refreshes now.
+  const current = results.filter((r) => isImageTopic(r.topic) && r.query === IMAGE_TOPICS[r.topic as ImageTopic]);
+  const known = new Map(current.map((r) => [r.topic, r]));
   // Topics used by today's stories first, so cards get photos quickly.
   const missing = IMAGE_TOPIC_IDS.filter((t) => !known.has(t)).sort((a, b) => Number(priority.has(b)) - Number(priority.has(a)));
-  const stale = results
-    .filter((r) => isImageTopic(r.topic))
+  const stale = current
     .filter((r) => (r.last_error ? now - r.fetched_at > 6 * 3_600_000 : now - r.fetched_at > maxAgeMs))
     .sort((a, b) => a.fetched_at - b.fetched_at)
     .map((r) => r.topic as ImageTopic);
@@ -304,13 +305,14 @@ export async function topicsToRefresh(db: D1Database, now: number, maxAgeMs: num
 }
 
 export async function savePhotos(db: D1Database, topic: string, photos: Photo[] | null, now: number, error?: string): Promise<void> {
+  const query = isImageTopic(topic) ? IMAGE_TOPICS[topic] : null;
   if (photos && photos.length) {
-    await db.prepare(`INSERT INTO image_cache (topic, photos, fetched_at, last_error) VALUES (?1, ?2, ?3, NULL)
-      ON CONFLICT(topic) DO UPDATE SET photos = ?2, fetched_at = ?3, last_error = NULL`).bind(topic, JSON.stringify(photos), now).run();
+    await db.prepare(`INSERT INTO image_cache (topic, photos, fetched_at, last_error, query) VALUES (?1, ?2, ?3, NULL, ?4)
+      ON CONFLICT(topic) DO UPDATE SET photos = ?2, fetched_at = ?3, last_error = NULL, query = ?4`).bind(topic, JSON.stringify(photos), now, query).run();
   } else {
-    // Keep old photos if we had some; just record the error/time.
-    await db.prepare(`INSERT INTO image_cache (topic, photos, fetched_at, last_error) VALUES (?1, '[]', ?2, ?3)
-      ON CONFLICT(topic) DO UPDATE SET fetched_at = ?2, last_error = ?3`).bind(topic, now, error ?? 'no photos').run();
+    // Keep old photos if we had some; just record the error/time (and the words tried, so it is not retried at once).
+    await db.prepare(`INSERT INTO image_cache (topic, photos, fetched_at, last_error, query) VALUES (?1, '[]', ?2, ?3, ?4)
+      ON CONFLICT(topic) DO UPDATE SET fetched_at = ?2, last_error = ?3, query = ?4`).bind(topic, now, error ?? 'no photos', query).run();
   }
 }
 

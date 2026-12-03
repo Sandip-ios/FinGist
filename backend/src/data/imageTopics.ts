@@ -19,8 +19,8 @@ export const IMAGE_TOPICS = {
   crude_oil: 'oil refinery',
   natural_gas: 'gas pipeline industry',
   banking: 'bank interior',
-  credit_cards: 'credit card payment',
-  digital_payments: 'mobile payment phone',
+  credit_cards: 'card payment terminal hand',
+  digital_payments: 'contactless phone payment',
   insurance: 'insurance family protection',
   mutual_funds: 'investment savings coins growth',
   personal_finance: 'personal finance budget calculator',
@@ -34,19 +34,19 @@ export const IMAGE_TOPICS = {
   telecom: 'telecom tower',
   pharma: 'pharmaceutical laboratory',
   healthcare: 'hospital healthcare',
-  automobile: 'car factory assembly line',
-  electric_vehicles: 'electric car charging',
-  aviation: 'airplane airport',
+  automobile: 'automotive assembly line robots',
+  electric_vehicles: 'ev charging plug cable',
+  aviation: 'airplane wing above clouds',
   railways: 'train railway india',
-  shipping_ports: 'container port ship',
+  shipping_ports: 'container port cranes',
   real_estate: 'apartment buildings construction',
   infrastructure: 'highway bridge construction',
   cement_steel: 'steel factory',
   metals_mining: 'mining excavator',
   power_energy: 'power plant electricity',
   renewable_energy: 'solar panels wind',
-  fmcg_retail: 'supermarket shopping',
-  ecommerce: 'online shopping delivery boxes',
+  fmcg_retail: 'shopping basket groceries',
+  ecommerce: 'cardboard parcels delivery',
   agriculture: 'farm field india',
   food_prices: 'vegetable market',
   inflation: 'grocery prices shopping cart',
@@ -71,6 +71,27 @@ export type ImageTopic = keyof typeof IMAGE_TOPICS;
 export const IMAGE_TOPIC_IDS = Object.keys(IMAGE_TOPICS) as ImageTopic[];
 
 /** Used when the AI did not choose a topic (older stories, headline-only cards). */
+/**
+ * Words that point to a specific company's brand in a photo's description or tags. Such photos are skipped,
+ * so a story about one company never shows another company's logo (e.g. a Lufthansa plane on SpiceJet news).
+ */
+export const BRAND_WORDS = [
+  // airlines and aircraft makers
+  'lufthansa', 'emirates', 'qatar', 'etihad', 'air india', 'indigo', 'spicejet', 'vistara', 'akasa', 'british airways', 'klm',
+  'air france', 'delta', 'united airlines', 'american airlines', 'southwest', 'ryanair', 'easyjet', 'singapore airlines',
+  'cathay', 'turkish airlines', 'qantas', 'aeroflot', 'swiss', 'austrian', 'virgin', 'jetblue', 'alaska airlines',
+  'air canada', 'lot polish', 'finnair', 'iberia', 'airbus', 'boeing', 'fedex', 'ups', 'dhl',
+  // cars and bikes
+  'tesla', 'bmw', 'mercedes', 'audi', 'porsche', 'toyota', 'honda', 'hyundai', 'kia', 'ford', 'chevrolet', 'volkswagen', 'vw',
+  'nissan', 'mazda', 'volvo', 'ferrari', 'lamborghini', 'jaguar', 'land rover', 'tata', 'mahindra', 'maruti', 'suzuki',
+  'renault', 'peugeot', 'fiat', 'jeep', 'byd', 'harley',
+  // payments, banks, tech, retail, shipping
+  'visa', 'mastercard', 'amex', 'american express', 'paypal', 'paytm', 'phonepe', 'google pay', 'apple pay', 'rupay',
+  'apple', 'iphone', 'macbook', 'samsung', 'google', 'microsoft', 'amazon', 'flipkart', 'walmart', 'target', 'ikea',
+  'starbucks', 'mcdonald', 'coca', 'pepsi', 'nike', 'adidas', 'maersk', 'msc', 'cma cgm', 'evergreen', 'hapag',
+  'shell', 'bp', 'exxon', 'chevron', 'reliance', 'jio', 'airtel', 'vodafone', 'hsbc', 'citi', 'barclays', 'chase', 'hdfc', 'icici', 'sbi',
+];
+
 export const CATEGORY_DEFAULT_TOPIC: Record<Category, ImageTopic> = {
   markets: 'stock_market',
   stocks: 'trading_screen',

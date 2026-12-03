@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORY_DEFAULT_TOPIC, IMAGE_TOPICS } from '../src/data/imageTopics';
-import { pexelsSource, photoSourceFromEnv, pickPhoto, unsplashSource, type Photo } from '../src/enrich/photos';
+import { mentionsBrand, pexelsSource, photoSourceFromEnv, pickPhoto, unsplashSource, type Photo } from '../src/enrich/photos';
 import { CATEGORIES } from '../src/types';
 
 const photo = (n: number): Photo => ({ url: `https://images.unsplash.com/p${n}`, photographer: `P${n}`, photographerUrl: 'u', pageUrl: 'p', provider: 'unsplash', avgColor: null });
@@ -64,5 +64,20 @@ describe('helpers', () => {
   });
   it('has a default topic for every category', () => {
     for (const c of CATEGORIES) expect(IMAGE_TOPICS[CATEGORY_DEFAULT_TOPIC[c]]).toBeTruthy();
+  });
+});
+
+
+describe('brand filter', () => {
+  it('skips photos that name a company or brand', () => {
+    expect(mentionsBrand('Lufthansa airplane parked at Munich airport')).toBe(true);
+    expect(mentionsBrand('white Tesla Model 3 charging')).toBe(true);
+    expect(mentionsBrand('person holding Visa card')).toBe(true);
+    expect(mentionsBrand('Air India Boeing 787 at Delhi')).toBe(true);
+  });
+  it('keeps generic photos (whole words only)', () => {
+    expect(mentionsBrand('airplane wing above clouds at sunset')).toBe(false);
+    expect(mentionsBrand('television on a desk')).toBe(false); // "visa" is not "television"
+    expect(mentionsBrand('robots on an automotive assembly line')).toBe(false);
   });
 });
