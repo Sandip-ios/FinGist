@@ -1,0 +1,52 @@
+# FinGist version 1.1: release checklist
+
+Version 1.0 is live on the stores. This file collects everything waiting for the next app release.
+Server changes (news, alerts, sources) go live with `npm run deploy` and do **not** need an app release.
+
+## Already in the code, waiting for 1.1
+- [ ] **Android icon fix**: full "FinGist" logo inside the launcher's safe area (1.0 shows "FinGis").
+- [ ] **Credit to publishers** list in More → About includes the new sources
+      (Times of India, Hindustan Times, Indian Express, BBC, Bank of England).
+
+## To do before building 1.1
+- [ ] **Version numbers** in `app/app.json`:
+      - `"version": "1.1.0"`
+      - iOS build number: add `"buildNumber": "2"` under `ios` (Xcode builds don't count up by themselves; each upload needs a higher number)
+      - Android: EAS counts the versionCode up automatically (it was 3 for 1.0)
+- [ ] **Store IDs**: put the App Store ID in `app/app.json` → `extra.iosAppStoreId`, so **Rate** and **Share** open the
+      real App Store page (find it in App Store Connect → App Information → Apple ID).
+- [ ] **Website**: if your own domain is live, update `websiteUrl`, `privacyUrl`, `termsUrl` in `app/app.json`,
+      and the Privacy / Support URLs in App Store Connect and Play Console.
+- [ ] **Android R8 code shrinking** (Play Console suggestion): smaller, faster app. Needs `expo-build-properties`
+      with `enableMinifyInReleaseBuilds` / `enableShrinkResourcesInReleaseBuilds`, then careful testing.
+- [ ] **Edge-to-edge warning** (Play Console suggestion): update Expo SDK / React Native to the latest patch versions.
+- [ ] Optional: **publisher name** ("FinGist is published by …") on Contact, Privacy and Terms pages.
+- [ ] Optional: **local time zones for alerts** before opening the app to more countries (NRI markets).
+
+## Build and upload
+iOS (Xcode):
+```
+cd ~/fingist && git pull && cd app && npm install && npx expo prebuild --clean -p ios && open ios/FinGist.xcworkspace
+```
+Signing & Capabilities → Team, Push Notifications listed → Any iOS Device → Product → Archive → Distribute → App Store Connect.
+App Store Connect → **+ Version 1.1** → "What's New" text → select the build → Submit.
+
+Android (EAS):
+```
+cd ~/fingist/app && npx eas-cli@latest build -p android --profile production
+```
+Play Console → Production → **Create new release** → upload the .aab → release notes → Send for review.
+
+### "What's New" text (both stores)
+```
+• Sharper app icon on Android
+• More news sources: Times of India, Hindustan Times, Indian Express, BBC and Bank of England
+• Smarter alerts: no repeats of the same news, market open and close updates with index moves
+• Small fixes and improvements
+```
+(Most alert improvements come from the server and already work for 1.0 users; listing them here is still accurate
+for what users get with this version.)
+
+## After release
+- [ ] Install from both stores and check: news loads, swipe, search, follow, alerts arrive.
+- [ ] Watch Play Console → Android vitals and App Store Connect → Crashes for the first days.
