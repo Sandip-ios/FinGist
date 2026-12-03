@@ -82,7 +82,7 @@ function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: b
   return <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ true: t.isDark ? '#5fa80f' : BRAND.navy }} />;
 }
 
-const SOURCES = 'Economic Times, Mint, BusinessLine, CNBC-TV18, MarketWatch, Reserve Bank of India, SEBI, US Federal Reserve';
+const SOURCES = 'Economic Times, Times of India, Mint, Hindustan Times, Indian Express, BusinessLine, CNBC-TV18, MarketWatch, BBC, Reserve Bank of India, SEBI, US Federal Reserve, Bank of England';
 
 function storeUrl(): string {
   if (Platform.OS === 'ios' && config.iosAppStoreId) return `https://apps.apple.com/app/id${config.iosAppStoreId}`;

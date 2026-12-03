@@ -149,7 +149,7 @@ Headlines and labels are at the top of `frame.js`. No iPad screenshots are neede
 ```
 FinGist is a market news reader. No login is needed.
 
-How it works: our server reads public RSS feeds from news publishers and regulators (Economic Times, Mint, BusinessLine, CNBC-TV18, MarketWatch, RBI, SEBI, US Federal Reserve). Each card shows the publisher's headline, a short summary created automatically from the headline and the feed's own description, the publisher's name, and a "Read full story" button that opens the original article. Full articles are never copied. Card photos are representative images from Unsplash/Pexels with photographer credit.
+How it works: our server reads public RSS feeds from news publishers and regulators (Economic Times, Times of India, Mint, Hindustan Times, Indian Express, BusinessLine, CNBC-TV18, MarketWatch, BBC, RBI, SEBI, US Federal Reserve, Bank of England). Each card shows the publisher's headline, a short summary created automatically from the headline and the feed's own description, the publisher's name, and a "Read full story" button that opens the original article. Full articles are never copied. Card photos are representative images from Unsplash/Pexels with photographer credit.
 
 Notifications: the app asks for permission on first launch. Alerts are news only (no marketing): morning market mood, market open, evening wrap, major news and news about companies the user follows. All can be turned off in More → Notifications.
 

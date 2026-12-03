@@ -24,6 +24,11 @@ export const SOURCES: Source[] = [
   { id: 'cnbctv18-economy', name: 'CNBC-TV18', url: 'https://www.cnbctv18.com/commonfeeds/v1/cne/rss/economy.xml', region: 'india', kind: 'news', pollMinutes: 5, enabled: true },
   { id: 'cnbctv18-business', name: 'CNBC-TV18', url: 'https://www.cnbctv18.com/commonfeeds/v1/cne/rss/business.xml', region: 'india', kind: 'news', pollMinutes: 5, enabled: true },
 
+  // Added after scripts/check-feeds.ts (robots.txt allows readers, feed answers FinGistBot, fresh items).
+  { id: 'ht-business', name: 'Hindustan Times', url: 'https://www.hindustantimes.com/feeds/rss/business/rssfeed.xml', region: 'india', kind: 'news', pollMinutes: 5, enabled: true },
+  { id: 'ie-business', name: 'Indian Express', url: 'https://indianexpress.com/section/business/feed/', region: 'india', kind: 'news', pollMinutes: 5, enabled: true },
+  { id: 'toi-business', name: 'Times of India', url: 'https://timesofindia.indiatimes.com/rssfeeds/1898055.cms', region: 'india', kind: 'news', pollMinutes: 4, enabled: true },
+
   // ---- India: regulators ----
   { id: 'rbi-press', name: 'RBI', url: 'https://www.rbi.org.in/pressreleases_rss.xml', region: 'india', kind: 'regulator', pollMinutes: 4, enabled: true },
   { id: 'rbi-notifications', name: 'RBI', url: 'https://www.rbi.org.in/notifications_rss.xml', region: 'india', kind: 'regulator', pollMinutes: 15, enabled: true },
@@ -32,6 +37,8 @@ export const SOURCES: Source[] = [
   // ---- Global ----
   { id: 'mw-top', name: 'MarketWatch', url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories', region: 'global', kind: 'news', pollMinutes: 3, enabled: true },
   { id: 'mw-bulletins', name: 'MarketWatch', url: 'https://feeds.content.dowjones.io/public/rss/mw_bulletins', region: 'global', kind: 'news', pollMinutes: 3, enabled: true },
+  { id: 'bbc-business', name: 'BBC', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', region: 'global', kind: 'news', pollMinutes: 5, enabled: true },
+  { id: 'boe-news', name: 'Bank of England', url: 'https://www.bankofengland.co.uk/rss/news', region: 'global', kind: 'regulator', pollMinutes: 15, enabled: true },
   { id: 'fed-press', name: 'US Federal Reserve', url: 'https://www.federalreserve.gov/feeds/press_all.xml', region: 'global', kind: 'regulator', pollMinutes: 4, enabled: true },
 
   // Only feeds that allow automated readers are listed. Exchange filings (BSE/NSE) block automated
