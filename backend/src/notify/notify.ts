@@ -5,6 +5,7 @@ import { jaccard, titleTokens } from '../ingest/dedupe';
 import { recentlyFollowAlerted } from './follow';
 import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 import { inRegion, regionSql, type RegionTagged } from '../data/region';
+import { recentAlerts } from '../store/db';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
@@ -97,13 +98,7 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
     .all<Candidate>();
   if (!candidates.length) return { skipped: 'no new important story' };
 
-  const { results: sent } = await db
-    .prepare(
-      `SELECT title, summary, companies, MAX(COALESCE(notified_at, 0), follow_sent) AS notified_at FROM stories
-       WHERE (alert_sent = 1 AND notified_at > ?1) OR follow_sent > ?1 ORDER BY notified_at DESC LIMIT 40`,
-    )
-    .bind(now - SAME_EVENT_WINDOW_MS)
-    .all<SentAlert>();
+  const sent: SentAlert[] = await recentAlerts(db, now - SAME_EVENT_WINDOW_MS, 40);
 
   let pick: Candidate | undefined;
   const repeats: string[] = [];

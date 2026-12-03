@@ -10,7 +10,7 @@ import { IMAGE_TOPICS } from './data/imageTopics';
 import { dedupeList, titleTokens } from './ingest/dedupe';
 import { collectSource } from './pipeline';
 import {
-  existingIds, getPhotoCache, getStory, searchStories, trendingCompanies, getSourceStates, recentTopics, releaseLease, savePhotos, saveSourceState, topicsToRefresh, insertStories, leasePending, markFailed, queryFeed, recentTitles, saveEnrichment,
+  existingIds, getPhotoCache, getSourceState, getStory, searchStories, trendingCompanies, getSourceStates, recentTopics, releaseLease, savePhotos, saveSourceState, topicsToRefresh, insertStories, leasePending, markFailed, queryFeed, recentTitles, saveEnrichment,
 } from './store/db';
 import { CATEGORIES } from './types';
 import type { Photo } from './enrich/photos';
@@ -324,7 +324,7 @@ async function ingestOne(env: Env, sourceId: string) {
   if (!source) return { error: 'unknown source' };
   const now = Date.now();
   const maxAge = Number(env.MAX_AGE_HOURS) || 48;
-  const prev = (await getSourceStates(env.DB)).get(source.id);
+  const prev = await getSourceState(env.DB, source.id);
   const r = await collectSource(source, now, maxAge, { etag: prev?.etag, lastModified: prev?.last_modified });
   if (r.fetch.status === 'error') {
     await saveSourceState(env.DB, source.id, now, { ok: false, error: r.fetch.error });
@@ -336,7 +336,7 @@ async function ingestOne(env: Env, sourceId: string) {
     const fresh = r.stories.filter((s) => !known.has(s.id));
     if (fresh.length) {
       // Only now read recent titles (keeps D1 reads low when nothing is new).
-      const titles = await recentTitles(env.DB, now - 36 * 3_600_000);
+      const titles = await recentTitles(env.DB, now - 24 * 3_600_000);
       const { kept } = dedupeList(fresh, (s) => s.title, titles.map(titleTokens));
       await insertStories(env.DB, kept);
       inserted = kept.length;
@@ -411,13 +411,13 @@ const SUGGEST_KEY = 'suggest';
 const SUGGEST_STATE_ID = '__suggest';
 
 function suggestDue(states: Map<string, { last_fetch_at: number }>, now: number): boolean {
-  return now - (states.get(SUGGEST_STATE_ID)?.last_fetch_at ?? 0) >= 30 * 60_000 - 15_000;
+  return now - (states.get(SUGGEST_STATE_ID)?.last_fetch_at ?? 0) >= 6 * 3_600_000 - 15_000;
 }
 
-/** Every 30 minutes: rebuild the company list used for search suggestions (one stored row). */
+/** Every 6 hours: rebuild the company list used for search suggestions (one stored row), from the last 14 days. */
 async function refreshSuggestions(env: Env) {
   const now = Date.now();
-  const terms = await buildSuggestions(env.DB, now - 30 * 86_400_000, { ...NSE_SYMBOLS, ...GLOBAL_SYMBOLS });
+  const terms = await buildSuggestions(env.DB, now - 14 * 86_400_000, { ...NSE_SYMBOLS, ...GLOBAL_SYMBOLS });
   await setKv(env.DB, SUGGEST_KEY, JSON.stringify({ terms: terms.map((t) => (t.symbol ? [t.label, t.symbol] : [t.label])) }), now);
   await saveSourceState(env.DB, SUGGEST_STATE_ID, now, { ok: true, newItems: terms.length });
   return { terms: terms.length };
@@ -438,7 +438,7 @@ async function refreshImages(env: Env) {
   if (!source) return { skipped: 'no UNSPLASH_ACCESS_KEY or PEXELS_API_KEY' };
   const now = Date.now();
   const perRun = Number(env.IMAGE_TOPICS_PER_RUN) || (source.provider === 'unsplash' ? 1 : 3);
-  const priority = await recentTopics(env.DB, now - 48 * 3_600_000);
+  const priority = await recentTopics(env.DB, now - 12 * 3_600_000);
   const topics = await topicsToRefresh(env.DB, now, 7 * 24 * 3_600_000, perRun, priority);
   const done: Record<string, number | string> = {};
   let ok = true;

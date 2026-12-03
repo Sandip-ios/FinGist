@@ -19,6 +19,11 @@ export async function getSourceStates(db: D1Database): Promise<Map<string, Sourc
   return new Map(results.map((r) => [r.source_id, r]));
 }
 
+/** One source's saved state (a single-row read; used by each feed check). */
+export async function getSourceState(db: D1Database, id: string): Promise<SourceState | null> {
+  return db.prepare('SELECT * FROM source_state WHERE source_id = ?1').bind(id).first<SourceState>();
+}
+
 export async function saveSourceState(
   db: D1Database,
   id: string,
@@ -58,7 +63,7 @@ export async function existingIds(db: D1Database, ids: string[]): Promise<Set<st
 
 export async function recentTitles(db: D1Database, since: number): Promise<string[]> {
   const { results } = await db
-    .prepare('SELECT title FROM stories WHERE published_at > ?1 ORDER BY published_at DESC LIMIT 1500')
+    .prepare('SELECT title FROM stories WHERE published_at > ?1 ORDER BY published_at DESC LIMIT 800')
     .bind(since)
     .all<{ title: string }>();
   return results.map((r) => r.title);
@@ -383,4 +388,24 @@ export async function companyStories(db: D1Database, names: string[], opts: { be
     .bind(...binds)
     .all<Record<string, unknown>>();
   return results.map((r) => toCard(r, photos));
+}
+
+export interface RecentAlert { id: string; title: string; summary: string | null; companies: string | null; notified_at: number }
+
+/**
+ * Stories that triggered an alert (news alert or followed-company alert) since `since`, newest first.
+ * Two index lookups (idx_stories_notified, idx_stories_follow_sent) so only recent rows are read.
+ */
+export async function recentAlerts(db: D1Database, since: number, limit: number): Promise<RecentAlert[]> {
+  const cols = 'id, title, summary, companies';
+  const [news, follow] = await Promise.all([
+    db.prepare(`SELECT ${cols}, notified_at FROM stories WHERE notified_at > ?1 AND alert_sent = 1`).bind(since).all<RecentAlert>(),
+    db.prepare(`SELECT ${cols}, follow_sent AS notified_at FROM stories WHERE follow_sent > ?1`).bind(since).all<RecentAlert>(),
+  ]);
+  const byId = new Map<string, RecentAlert>();
+  for (const r of [...news.results, ...follow.results]) {
+    const have = byId.get(r.id);
+    if (!have || r.notified_at > have.notified_at) byId.set(r.id, r);
+  }
+  return [...byId.values()].sort((a, b) => b.notified_at - a.notified_at).slice(0, limit);
 }
