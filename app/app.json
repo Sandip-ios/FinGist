@@ -27,7 +27,7 @@
       "package": "com.sandippatel.fingist",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#01208e"
+        "backgroundColor": "#001c86"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
