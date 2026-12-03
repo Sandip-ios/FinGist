@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildMessage, eligible, isRepeat, notableGapMinutes } from '../src/notify/notify';
+import { isSameEvent, looksLikeSameEvent } from '../src/notify/sameEvent';
 import { inQuietHours, isExpoToken, istParts, sendPush } from '../src/notify/push';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -88,7 +89,7 @@ describe('alert pacing', () => {
     id: 'x', title, summary: 's', category: null, region: 'india', region_impact: 'india', alert_level: level,
     companies: JSON.stringify(companies.map((name) => ({ name }))),
   });
-  const sent = (title: string, minsAgo: number, companies: string[] = []) => ({ title, notified_at: DAY_IST - minsAgo * 60_000, companies: JSON.stringify(companies.map((name) => ({ name }))) });
+  const sent = (title: string, minsAgo: number, companies: string[] = [], summary: string | null = null) => ({ title, summary, notified_at: DAY_IST - minsAgo * 60_000, companies: JSON.stringify(companies.map((name) => ({ name }))) });
 
   it('skips the same event reported with other words', () => {
     const before = [sent('Adani Group targets Rs 2.2 lakh crore capex investment in FY27', 30, ['Adani Group'])];
@@ -100,5 +101,35 @@ describe('alert pacing', () => {
     expect(isRepeat(c('Tata Motors shares crash 15% after JLR cyber attack', 'major', ['Tata Motors']), before, DAY_IST)).toBe(false);
     expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), before, DAY_IST)).toBe(true);
     expect(isRepeat(c('Tata Motors launches new EV', 'notable', ['Tata Motors']), [sent('Tata Motors Q2 profit rises 20%', 240, ['Tata Motors'])], DAY_IST)).toBe(false);
+  });
+});
+
+describe('same event, different words', () => {
+  const buffett = { title: 'Warren Buffett dies: legendary investor was 96', summary: 'Warren Buffett, legendary investor and head of Berkshire Hathaway, has passed away.' };
+  const later = [
+    { title: '11:11 | Warren Buffett has died at 96', summary: 'Legendary investor and Berkshire Hathaway head Warren Buffett has died at 96.' },
+    { title: '"Even oracles are mortal": tributes pour in', summary: 'Warren Buffett, the influential investor known as the Oracle of Omaha, has passed away at age 96.' },
+  ];
+  it('catches near-identical wording without AI', () => {
+    expect(looksLikeSameEvent(later[0]!, [buffett])).toBe(true);
+    expect(looksLikeSameEvent(later[1]!, [buffett])).toBe(true);
+  });
+  it('asks the AI for differently worded coverage, and trusts its answer', async () => {
+    const story = { title: "Who'll get Warren Buffett's $158 billion fortune?", summary: 'Warren Buffett passed away on Tuesday at the age of 96, leaving behind his fortune.' };
+    const yes = vi.fn(async (..._args: unknown[]) => ({ same_event: true, matches: 1 }));
+    const no = vi.fn(async () => ({ same_event: false, matches: null }));
+    const g = { apiKey: 'k', model: 'm' };
+    expect(await isSameEvent(story, [buffett], g, yes)).toBe(true);
+    expect(await isSameEvent(story, [buffett], g, no)).toBe(false);
+    expect(String((yes.mock.calls[0] as unknown[])[2])).toContain('Warren Buffett dies');
+  });
+  it('does not call the AI when nothing was sent, and falls back safely on errors', async () => {
+    const ask = vi.fn(async () => { throw new Error('down'); });
+    expect(await isSameEvent(buffett, [], { apiKey: 'k', model: 'm' }, ask)).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
+    expect(await isSameEvent({ title: 'RBI keeps repo rate unchanged', summary: 'The RBI kept the repo rate at 5.5%.' }, [buffett], { apiKey: 'k', model: 'm' }, ask)).toBe(false);
+  });
+  it('lets genuinely different news through the word check', () => {
+    expect(looksLikeSameEvent({ title: 'Tata Steel scraps APL Apollo sale', summary: 'Tata Steel terminated the sale.' }, [buffett])).toBe(false);
   });
 });

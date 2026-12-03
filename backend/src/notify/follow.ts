@@ -1,5 +1,7 @@
 import { companyWords, followKey } from '../data/companyKey';
+import type { GeminiConfig } from '../enrich/gemini';
 import { inQuietHours, sendPush, type PushMessage } from './push';
+import { isSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 
 /** Usually at most one alert per followed company per phone in this many hours… */
 export const FOLLOW_GAP_HOURS = 4;
@@ -100,7 +102,7 @@ export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'a
  * - the company is only named in the headline: alert unless the story is low relevance.
  * Usually one alert per company per phone every 4 hours, but big news about it always goes out.
  */
-export async function followOnce(db: D1Database, now = Date.now()) {
+export async function followOnce(db: D1Database, gemini?: GeminiConfig, now = Date.now()) {
   const { results: stories } = await db
     .prepare(
       `SELECT id, title, summary, category, companies, alert_sent, relevance, alert_level FROM stories
@@ -111,6 +113,15 @@ export async function followOnce(db: D1Database, now = Date.now()) {
     .all<FollowStory>();
   if (!stories.length) return { skipped: 'no new stories' };
   await db.prepare(`UPDATE stories SET follow_done = 1 WHERE id IN (${stories.map((_, i) => `?${i + 1}`).join(',')})`).bind(...stories.map((s) => s.id)).run();
+
+  // Alerts already sent (news or followed-company) in the last 48 hours, to avoid repeating an event.
+  const { results: recent } = await db
+    .prepare(
+      `SELECT title, summary, companies FROM stories WHERE (alert_sent = 1 AND notified_at > ?1) OR follow_sent > ?1
+       ORDER BY MAX(COALESCE(notified_at, 0), follow_sent) DESC LIMIT 60`,
+    )
+    .bind(now - SAME_EVENT_WINDOW_MS)
+    .all<{ title: string; summary: string | null; companies: string | null }>();
 
   let sent = 0;
   const invalid: string[] = [];
@@ -129,10 +140,18 @@ export async function followOnce(db: D1Database, now = Date.now()) {
     followers.sort((a, b) => Number(main.has(b.name)) - Number(main.has(a.name)));
     const targets = pickFollowers(followers, story, now);
     if (!targets.length) continue;
+    // Skip if an earlier alert about one of these companies already covered the same event.
+    const keySet = new Set(keys);
+    const related = recent.filter((r) => { const k = storyKeys(r); return [...k.main.keys(), ...k.mentioned].some((x) => keySet.has(x)); });
+    if (await isSameEvent(story, related, gemini)) continue;
     const label = (key: string) => main.get(key) ?? key.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
     const result = await sendPush(targets.map((f) => buildFollowMessage(f.token, story, label(f.name))));
     sent += result.sent;
     invalid.push(...result.invalid);
+    if (result.sent > 0) {
+      await db.prepare('UPDATE stories SET follow_sent = ?2 WHERE id = ?1').bind(story.id, now).run();
+      recent.unshift({ title: story.title, summary: story.summary, companies: story.companies });
+    }
     for (const f of targets) {
       await db.prepare('UPDATE follows SET last_alert_at = ?3 WHERE token = ?1 AND name = ?2').bind(f.token, f.name, now).run();
     }

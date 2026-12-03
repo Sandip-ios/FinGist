@@ -152,7 +152,7 @@ export default {
       if (path === '/internal/images') return json(await refreshImages(env));
       if (path === '/internal/prune') return json(await prune(env));
       if (path === '/internal/suggest') return json(await refreshSuggestions(env));
-      if (path === '/internal/follow') return json(await followOnce(env.DB));
+      if (path === '/internal/follow') return json(await followOnce(env.DB, geminiConfig(env)));
       if (path === '/internal/notify') return json(await notifyOnce(env.DB, notifyConfig(env)));
       // ?at=<ms> lets the owner test a scheduled note outside its time window.
       if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), Number(url.searchParams.get('at')) || Date.now()));
@@ -310,7 +310,7 @@ async function runJob(env: Env, path: string): Promise<void> {
   const result =
     path === '/internal/enrich' ? await enrichOnce(env)
     : path === '/internal/notify' ? await notifyOnce(env.DB, notifyConfig(env))
-    : path === '/internal/follow' ? await followOnce(env.DB)
+    : path === '/internal/follow' ? await followOnce(env.DB, geminiConfig(env))
     : path === '/internal/digest' ? await digestOnce(env.DB, geminiConfig(env))
     : path === '/internal/images' ? await refreshImages(env)
     : path === '/internal/prune' ? await prune(env)
@@ -389,7 +389,7 @@ function geminiConfig(env: Env) {
 }
 
 function notifyConfig(env: Env) {
-  return { maxAgeMinutes: Number(env.NOTIFY_MAX_AGE_MIN) || 90 };
+  return { maxAgeMinutes: Number(env.NOTIFY_MAX_AGE_MIN) || 90, gemini: geminiConfig(env) };
 }
 
 const PRUNE_STATE_ID = '__prune';

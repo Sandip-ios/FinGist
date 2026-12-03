@@ -3,10 +3,13 @@ import { generateJson, type GeminiConfig } from '../enrich/gemini';
 import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
 import { jaccard, titleTokens } from '../ingest/dedupe';
 import { recentlyFollowAlerted } from './follow';
+import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
   maxAgeMinutes: number; // only alert on fresh stories
+  /** Used to spot differently worded stories about an event that was already alerted. */
+  gemini?: GeminiConfig;
 }
 
 const STATE_ID = '__notify';
@@ -42,7 +45,7 @@ export function notableGapMinutes(sentToday: number): number | null {
   return null;
 }
 
-interface SentAlert { title: string; companies: string | null; notified_at: number }
+interface SentAlert { title: string; summary: string | null; companies: string | null; notified_at: number }
 
 const companyNames = (json: string | null | undefined): string[] => {
   try {
@@ -53,15 +56,16 @@ const companyNames = (json: string | null | undefined): string[] => {
 };
 
 /**
- * Same event already alerted? Similar headline in the last 12 hours, or (for non-major news)
- * an alert about the same company in the last 3 hours.
+ * Quick repeat check (no AI): similar headline or first summary sentence in the last 48 hours, or
+ * (for non-major news) an alert about the same company in the last 3 hours. Differently worded
+ * coverage of the same event is caught afterwards by isSameEvent (AI).
  */
 export function isRepeat(c: Candidate, sent: SentAlert[], now: number): boolean {
-  const tokens = titleTokens(c.title);
+  if (looksLikeSameEvent(c, sent)) return true;
+  if (c.alert_level === 'major') return false;
   const mine = companyNames(c.companies);
   return sent.some((a) => {
-    if (jaccard(tokens, titleTokens(a.title)) >= 0.35) return true;
-    if (c.alert_level === 'major' || now - a.notified_at > 3 * 3_600_000) return false;
+    if (now - a.notified_at > 3 * 3_600_000) return false;
     const theirs = companyNames(a.companies);
     return mine.some((m) => theirs.includes(m));
   });
@@ -106,8 +110,11 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   if (!candidates.length) return { skipped: 'no new important story' };
 
   const { results: sent } = await db
-    .prepare('SELECT title, companies, notified_at FROM stories WHERE alert_sent = 1 AND notified_at > ?1')
-    .bind(now - 12 * 3_600_000)
+    .prepare(
+      `SELECT title, summary, companies, MAX(COALESCE(notified_at, 0), follow_sent) AS notified_at FROM stories
+       WHERE (alert_sent = 1 AND notified_at > ?1) OR follow_sent > ?1 ORDER BY notified_at DESC LIMIT 40`,
+    )
+    .bind(now - SAME_EVENT_WINDOW_MS)
     .all<SentAlert>();
 
   let pick: Candidate | undefined;
@@ -115,6 +122,8 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   for (const c of candidates) {
     if (isRepeat(c, sent, now)) { repeats.push(c.id); continue; }
     if (c.alert_level !== 'major' && !notableAllowed) continue; // may still go out later while fresh
+    // Same event as an earlier alert, worded differently (e.g. several publishers' headlines about one death)?
+    if (await isSameEvent(c, sent, cfg.gemini)) { repeats.push(c.id); continue; }
     pick = c;
     break;
   }
