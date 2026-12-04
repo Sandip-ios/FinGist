@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { removeDevice, saveDevice, sendTestAlert, type TestAlertResult } from './api';
 import { config } from './config';
 import { useFollows } from './follows';
+import { parseObject } from './safeJson';
 import type { RegionFilter } from './types';
 
 const KEY = 'fingist.alerts.v1';
@@ -133,7 +134,7 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(KEY)
       .catch(() => null)
       .then(async (v) => {
-        const saved: AlertPrefs = { ...DEFAULTS, ...(v ? (JSON.parse(v) as Partial<AlertPrefs>) : {}) };
+        const saved: AlertPrefs = { ...DEFAULTS, ...parseObject<AlertPrefs>(v) };
         const p = change(() => ({ ...saved, opens: saved.opens + 1 }));
         done();
         if (p.enabled) {

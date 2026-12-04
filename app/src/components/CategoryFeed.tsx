@@ -37,7 +37,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     // The Following tab shows every followed company's news, whatever the region.
     queryKey: following ? ['following', names.join('|')] : ['feed', region, category],
     enabled: !following || names.length > 0,
-    initialPageParam: null as number | null,
+    initialPageParam: null as string | number | null,
     queryFn: ({ pageParam, signal }) =>
       following
         ? fetchFollowing({ names, before: pageParam, limit: PAGE_SIZE, signal })

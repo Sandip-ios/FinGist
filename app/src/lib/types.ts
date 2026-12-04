@@ -40,7 +40,7 @@ export interface StoryImage {
 
 export interface FeedPage {
   items: Story[];
-  nextBefore: number | null;
+  nextBefore: string | number | null;
 }
 
 export type RegionFilter = 'all' | 'india' | 'global';

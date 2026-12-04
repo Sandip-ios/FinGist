@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance } from 'react-native';
 import { useBookmarks } from '../lib/bookmarks';
 import { useOpenSearch } from '../lib/openSearch';
@@ -61,6 +61,9 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
     bookmarks.toggle(story);
   };
 
+  // If the photo cannot load (offline, blocked), show the category design instead of an empty box.
+  const [photoFailed, setPhotoFailed] = useState(false);
+  useEffect(() => setPhotoFailed(false), [story.id]);
   const regionLabel = story.region === 'india' ? '🇮🇳 India' : story.region === 'global' ? '🌐 Global' : '🇮🇳 India · 🌐 Global';
   const official = story.kind === 'regulator' || story.kind === 'filing';
 
@@ -70,7 +73,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
       <View style={s.card} ref={anchor('card')} collapsable={false}>
         {/* Photo (or category colours) with labels on top */}
         <View style={[s.banner, { height: story.image ? photoH : 140 }]}>
-          {story.image ? (
+          {story.image && !photoFailed ? (
             <>
               <Image
                 source={{ uri: story.image.url }}
@@ -79,6 +82,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
                 transition={250}
                 cachePolicy="memory-disk"
                 accessible={false}
+                onError={() => setPhotoFailed(true)}
               />
               <LinearGradient colors={['rgba(0,0,0,0.30)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.70)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
             </>
@@ -172,7 +176,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
 
       <View style={s.below}>
         <Text style={s.belowText} numberOfLines={1}>Summary by FinGist · Source: {story.source} · Not investment advice</Text>
-        {story.image && (
+        {story.image && !photoFailed && (
           <Pressable onPress={() => WebBrowser.openBrowserAsync(story.image!.photographerUrl).catch(() => {})} hitSlop={6} accessibilityRole="link">
             <Text style={s.belowText} numberOfLines={1}>Representative image · Photo: {story.image.photographer} / {story.image.providerName}</Text>
           </Pressable>

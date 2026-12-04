@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Animated, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Story } from './types';
+import { parseList } from './safeJson';
 
 const KEY = 'fingist.bookmarks.v1';
 const MAX = 300;
@@ -27,7 +28,7 @@ export function BookmarksProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((v) => { if (v) setSaved(JSON.parse(v) as Story[]); })
+      .then((v) => setSaved(parseList<Story>(v).filter((st) => st && typeof st.id === 'string' && typeof st.title === 'string')))
       .catch(() => {})
       .finally(() => { loaded.current = true; });
   }, []);

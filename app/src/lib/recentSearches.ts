@@ -1,3 +1,4 @@
+import { parseList } from './safeJson';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -8,7 +9,7 @@ const MAX = 8;
 export function useRecentSearches() {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((v) => { if (v) setRecent(JSON.parse(v) as string[]); }).catch(() => {});
+    AsyncStorage.getItem(KEY).then((v) => setRecent(parseList<string>(v).filter((x) => typeof x === 'string'))).catch(() => {});
   }, []);
   const save = (list: string[]) => { setRecent(list); AsyncStorage.setItem(KEY, JSON.stringify(list)).catch(() => {}); };
   const add = useCallback((q: string) => {

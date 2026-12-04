@@ -8,6 +8,12 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
 - [ ] **Credit to publishers** list in More → About includes the new sources
       (Times of India, Hindustan Times, Indian Express, BBC, Bank of England).
 
+- [ ] **Reliability fixes from the full test (Dec 2026)**:
+      - network requests give up after 15 s, so a bad connection shows "Couldn't load news" + Try again instead of loading forever
+      - a card photo that fails to load shows the category design (cards and search thumbnails) instead of an empty box
+      - corrupted saved data (alerts, bookmarks, follows, recent searches) can no longer stop the app or the first-launch steps
+      - paging uses the server's new "time_id" position, so no story is skipped while scrolling
+
 ## To do before building 1.1
 - [ ] **Version numbers** in `app/app.json`:
       - `"version": "1.1.0"`

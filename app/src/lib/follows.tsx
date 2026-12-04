@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { followKey } from './companyKey';
+import { parseList } from './safeJson';
 
 const KEY = 'fingist.follows.v1';
 export const MAX_FOLLOWS = 50;
@@ -27,7 +28,7 @@ export function FollowsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((v) => { if (v) setList(JSON.parse(v) as FollowedCompany[]); })
+      .then((v) => setList(parseList<FollowedCompany>(v).filter((c) => c && typeof c.name === 'string')))
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);

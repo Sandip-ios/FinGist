@@ -57,7 +57,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   const results = useInfiniteQuery({
     queryKey: ['search', q],
     enabled: visible && q.length >= 2,
-    initialPageParam: null as number | null,
+    initialPageParam: null as string | number | null,
     queryFn: ({ pageParam, signal }) => searchStories({ q, before: pageParam, signal }),
     getNextPageParam: (last) => last.nextBefore,
     staleTime: 60_000,
@@ -199,13 +199,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
                   onPress={() => { recent.add(q); setViewer({ start: index }); }}
                   style={({ pressed }) => [st.row, pressed && { opacity: 0.85 }]}
                 >
-                  {item.image ? (
-                    <Image source={{ uri: item.image.url }} style={st.thumb} contentFit="cover" cachePolicy="memory-disk" />
-                  ) : (
-                    <View style={[st.thumb, { backgroundColor: cat.colors[0], alignItems: 'center', justifyContent: 'center' }]}>
-                      <Ionicons name={cat.icon} size={22} color="#fff" />
-                    </View>
-                  )}
+                  <Thumb story={item} style={st.thumb} />
                   <View style={{ flex: 1 }}>
                     <Text style={st.rowTitle} numberOfLines={3}>{item.title}</Text>
                     <Text style={st.rowMeta}>{cat.label} · {item.source} · <TimeAgo ms={item.publishedAt} /></Text>
@@ -273,6 +267,20 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
       </SwipeToClose>
       <StoryViewer stories={viewer ? items : null} start={viewer?.start ?? 0} title={`“${q}”`} onClose={() => setViewer(null)} />
     </Modal>
+  );
+}
+
+/** Search result thumbnail: the card photo, or the category colours if there is none or it fails to load. */
+function Thumb({ story, style }: { story: Story; style: object }) {
+  const [failed, setFailed] = useState(false);
+  const cat = categoryMeta(story.category);
+  if (story.image && !failed) {
+    return <Image source={{ uri: story.image.url }} style={style} contentFit="cover" cachePolicy="memory-disk" onError={() => setFailed(true)} />;
+  }
+  return (
+    <View style={[style, { backgroundColor: cat.colors[0], alignItems: 'center', justifyContent: 'center' }]}>
+      <Ionicons name={cat.icon} size={22} color="#fff" />
+    </View>
   );
 }
 
