@@ -7,7 +7,7 @@ import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEve
 import { inRegion, regionSql, type RegionTagged } from '../data/region';
 import { recentAlerts } from '../store/db';
 import { composeNumbers, numbersMessage, NUMBERS_KINDS, type NumbersKind } from './marketNumbers';
-import { inQuietHours, istParts, sendPush, type PushMessage } from './push';
+import { inQuietHours, istParts, recordPushHealth, sendPush, type PushMessage } from './push';
 
 export interface NotifyConfig {
   maxAgeMinutes: number; // only alert on fresh stories
@@ -131,6 +131,8 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
 
   const result = await sendPush(targets.map((d) => buildMessage(d.token, pick)));
+
+  await recordPushHealth(db, result, now);
   if (result.sent > 0) await db.prepare('UPDATE stories SET alert_sent = 1 WHERE id = ?1').bind(pick.id).run();
   await recordSends(db, targets, result.invalid, now);
   return { story: pick.id, level: pick.alert_level, targets: targets.length, sent: result.sent, sentToday: sentToday + 1, removed: result.invalid.length, errors: result.errors.slice(0, 3) };
@@ -213,6 +215,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
     if (!targets.length) { out[audience] = { title, body, sent: 0 }; continue; }
     const msgs: PushMessage[] = targets.map((d) => ({ to: d.token, title, body, data: { type: kind }, sound: 'default', channelId: 'breaking', priority: 'high' }));
     const result = await sendPush(msgs);
+    await recordPushHealth(db, result, now);
     await recordSends(db, targets, result.invalid, now);
     out[audience] = { title, body, targets: targets.length, sent: result.sent, errors: result.errors.slice(0, 3) };
   }

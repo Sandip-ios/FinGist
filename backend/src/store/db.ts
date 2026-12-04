@@ -138,10 +138,31 @@ export async function releaseLease(db: D1Database, ids: string[]): Promise<void>
     .run();
 }
 
+/**
+ * Paging cursor "time_id": stories older than `time`, or with the same time and a smaller id. Several stories
+ * often share a time (summaries are saved in batches), so paging by time alone skipped some of them.
+ * A plain number (older app versions) still works as "older than".
+ */
+export interface Cursor { t: number; id?: string }
+export function parseCursor(raw: string | null | undefined): Cursor | undefined {
+  if (!raw) return undefined;
+  const m = String(raw).match(/^(\d{1,15})(?:_([A-Za-z0-9]{1,64}))?$/);
+  return m ? { t: Number(m[1]), id: m[2] } : undefined;
+}
+export const cursorOf = (t: number, id: string) => `${t}_${id}`;
+/** SQL for "after this cursor" in newest-first order; pushes its values onto `binds`. */
+function cursorSql(col: string, idCol: string, c: Cursor, binds: (string | number)[]): string {
+  binds.push(c.t);
+  const t = `?${binds.length}`;
+  if (!c.id) return `${col} < ${t}`;
+  binds.push(c.id);
+  return `(${col} < ${t} OR (${col} = ${t} AND ${idCol} < ?${binds.length}))`;
+}
+
 export interface FeedQuery {
   region?: 'india' | 'global';
   category?: string;
-  before?: number;
+  before?: Cursor;
   limit: number;
 }
 
@@ -149,14 +170,14 @@ export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<strin
   // Only complete cards: AI summary written and checked. New stories appear a few minutes after publication.
   const where = [`status = 'ready'`, `summary IS NOT NULL`, `COALESCE(relevance, 'medium') != 'low'`];
   const binds: (string | number)[] = [];
-  if (q.before) { binds.push(q.before); where.push(`feed_at < ?${binds.length}`); }
+  if (q.before) where.push(cursorSql('feed_at', 'id', q.before, binds));
   if (q.region) { binds.push(q.region); where.push(regionSql(`?${binds.length}`)); }
   if (q.category) { binds.push(q.category); where.push(`category = ?${binds.length}`); }
   binds.push(q.limit);
   const { results } = await db
     .prepare(
       `SELECT id, source_name, url, title, summary, category, sentiment, relevance, region, region_impact, kind, companies, published_at, feed_at, status, image_topic
-       FROM stories WHERE ${where.join(' AND ')} ORDER BY feed_at DESC LIMIT ?${binds.length}`,
+       FROM stories WHERE ${where.join(' AND ')} ORDER BY feed_at DESC, id DESC LIMIT ?${binds.length}`,
     )
     .bind(...binds)
     .all<Record<string, unknown>>();
@@ -210,15 +231,15 @@ export function toFtsQuery(q: string): string | null {
   return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
 }
 
-export async function searchStories(db: D1Database, q: string, opts: { before?: number; limit: number }, photos?: Map<string, Photo[]>) {
+export async function searchStories(db: D1Database, q: string, opts: { before?: Cursor; limit: number }, photos?: Map<string, Photo[]>) {
   const fts = toFtsQuery(q);
   if (!fts) return [];
   const binds: (string | number)[] = [fts];
   let where = `stories_fts MATCH ?1 AND s.status = 'ready' AND s.summary IS NOT NULL`;
-  if (opts.before) { binds.push(opts.before); where += ` AND s.published_at < ?${binds.length}`; }
+  if (opts.before) where += ` AND ${cursorSql('s.published_at', 's.id', opts.before, binds)}`;
   binds.push(opts.limit);
   const { results } = await db
-    .prepare(`SELECT ${CARD_COLUMNS} FROM stories_fts JOIN stories s ON s.rowid = stories_fts.rowid WHERE ${where} ORDER BY s.published_at DESC LIMIT ?${binds.length}`)
+    .prepare(`SELECT ${CARD_COLUMNS} FROM stories_fts JOIN stories s ON s.rowid = stories_fts.rowid WHERE ${where} ORDER BY s.published_at DESC, s.id DESC LIMIT ?${binds.length}`)
     .bind(...binds)
     .all<Record<string, unknown>>();
   return results.map((r) => toCard(r, photos));
@@ -378,15 +399,15 @@ export function companiesFtsQuery(names: string[]): string | null {
 }
 
 /** Latest stories about any of the given companies (the "Following" tab). */
-export async function companyStories(db: D1Database, names: string[], opts: { before?: number; limit: number }, photos?: Map<string, Photo[]>) {
+export async function companyStories(db: D1Database, names: string[], opts: { before?: Cursor; limit: number }, photos?: Map<string, Photo[]>) {
   const fts = companiesFtsQuery(names);
   if (!fts) return [];
   const binds: (string | number)[] = [fts];
   let where = `stories_fts MATCH ?1 AND s.status = 'ready' AND s.summary IS NOT NULL`;
-  if (opts.before) { binds.push(opts.before); where += ` AND s.published_at < ?${binds.length}`; }
+  if (opts.before) where += ` AND ${cursorSql('s.published_at', 's.id', opts.before, binds)}`;
   binds.push(opts.limit);
   const { results } = await db
-    .prepare(`SELECT ${CARD_COLUMNS} FROM stories_fts JOIN stories s ON s.rowid = stories_fts.rowid WHERE ${where} ORDER BY s.published_at DESC LIMIT ?${binds.length}`)
+    .prepare(`SELECT ${CARD_COLUMNS} FROM stories_fts JOIN stories s ON s.rowid = stories_fts.rowid WHERE ${where} ORDER BY s.published_at DESC, s.id DESC LIMIT ?${binds.length}`)
     .bind(...binds)
     .all<Record<string, unknown>>();
   return results.map((r) => toCard(r, photos));

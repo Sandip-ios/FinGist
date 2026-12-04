@@ -1,6 +1,6 @@
 import { companyWords, followKey } from '../data/companyKey';
 import type { GeminiConfig } from '../enrich/gemini';
-import { inQuietHours, sendPush, type PushMessage } from './push';
+import { inQuietHours, recordPushHealth, sendPush, type PushMessage } from './push';
 import { isSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 import { recentAlerts } from '../store/db';
 
@@ -141,6 +141,7 @@ export async function followOnce(db: D1Database, gemini?: GeminiConfig, now = Da
     if (await isSameEvent(story, related, gemini)) continue;
     const label = (key: string) => main.get(key) ?? key.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
     const result = await sendPush(targets.map((f) => buildFollowMessage(f.token, story, label(f.name))));
+    await recordPushHealth(db, result, now);
     sent += result.sent;
     invalid.push(...result.invalid);
     if (result.sent > 0) {

@@ -89,3 +89,18 @@ export async function sendTestPush(token: string, wait = (ms: number) => new Pro
   }
   return { ok: true, stage: 'sent (delivery receipt not ready yet)' };
 }
+
+/** Remembers whether alert delivery works, for the health check (src/monitor). */
+export async function recordPushHealth(db: D1Database, result: { sent: number; errors: string[] }, now: number): Promise<void> {
+  try {
+    if (result.errors.length) {
+      await db.prepare(`INSERT INTO source_state (source_id, last_fetch_at, last_ok_at, last_error, consecutive_failures) VALUES ('__push', ?1, 0, ?2, 1)
+        ON CONFLICT(source_id) DO UPDATE SET last_fetch_at = ?1, last_error = ?2, consecutive_failures = consecutive_failures + 1`).bind(now, result.errors[0]!.slice(0, 200)).run();
+    } else if (result.sent > 0) {
+      await db.prepare(`INSERT INTO source_state (source_id, last_fetch_at, last_ok_at, consecutive_failures) VALUES ('__push', ?1, ?1, 0)
+        ON CONFLICT(source_id) DO UPDATE SET last_ok_at = ?1, consecutive_failures = 0`).bind(now).run();
+    }
+  } catch {
+    // Health bookkeeping must never break sending.
+  }
+}

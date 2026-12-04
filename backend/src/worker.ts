@@ -5,6 +5,9 @@ import { photoSourceFromEnv } from './enrich/photos';
 import { deleteDevice, digestOnce, notifyOnce, upsertDevice } from './notify/notify';
 import { isExpoToken, sendTestPush } from './notify/push';
 import { MAX_FOLLOWS, followOnce, normalizeFollows, setFollows } from './notify/follow';
+import { evaluate, type Report } from './monitor/health';
+import { collect } from './monitor/collect';
+import { maybeEmail } from './monitor/alert';
 import { storyPage, type SharedStory } from './share/page';
 import { IMAGE_TOPICS } from './data/imageTopics';
 import { dedupeList, titleTokens } from './ingest/dedupe';
@@ -14,7 +17,7 @@ import {
 } from './store/db';
 import { CATEGORIES } from './types';
 import type { Photo } from './enrich/photos';
-import { buildSuggestions, companyStories, getKv, pruneOld, setKv } from './store/db';
+import { buildSuggestions, companyStories, cursorOf, getKv, parseCursor, pruneOld, setKv } from './store/db';
 import { GLOBAL_SYMBOLS, NSE_SYMBOLS } from './data/tickers';
 
 export interface Env {
@@ -32,6 +35,15 @@ export interface Env {
   INTERNAL_KEY: string;
   /** Days of news kept in the database (older stories are deleted daily). */
   RETAIN_DAYS?: string;
+  /** Monitoring (all optional): see src/monitor/*.ts and backend/MONITORING.md. */
+  RESEND_API_KEY?: string;
+  ALERT_EMAIL?: string;
+  ALERT_FROM?: string;
+  CF_API_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  LIMIT_REQUESTS_PER_DAY?: string;
+  LIMIT_D1_ROWS_READ_PER_DAY?: string;
+  LIMIT_D1_ROWS_WRITTEN_PER_DAY?: string;
   GEMINI_MODEL: string;
   GEMINI_FALLBACK_MODEL?: string;
   MAX_AGE_HOURS: string;
@@ -113,6 +125,8 @@ export default {
     if (!env.INTERNAL_KEY) console.error('INTERNAL_KEY secret is not set: internal jobs will be rejected');
     if (!env.GEMINI_API_KEY) console.error('GEMINI_API_KEY secret is not set: no AI summaries');
     const states = await getSourceStates(env.DB);
+    // Heartbeat for the health check ("background jobs ran N minutes ago").
+    ctx.waitUntil(saveSourceState(env.DB, '__cron', now, { ok: true }).catch(() => {}));
     const due = SOURCES.filter((s) => {
       if (!s.enabled) return false;
       const st = states.get(s.id);
@@ -130,6 +144,7 @@ export default {
       '/internal/digest',
       ...(pruneDue(states, now) ? ['/internal/prune'] : []),
       ...(suggestDue(states, now) ? ['/internal/suggest'] : []),
+      ...(now - (states.get('__monitor')?.last_fetch_at ?? 0) >= 10 * 60_000 - 15_000 ? ['/internal/monitor'] : []),
     ];
     console.log(`cron: ${due.length} feeds due, ${batches} AI batches`);
     ctx.waitUntil(
@@ -141,156 +156,174 @@ export default {
     );
   },
 
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    const path = url.pathname;
-
-    if (path.startsWith('/internal/')) {
-      if (!sameSecret(req.headers.get('x-internal-key'), env.INTERNAL_KEY)) return json({ error: 'forbidden' }, 403);
-      if (path.startsWith('/internal/ingest/')) return json(await ingestOne(env, path.slice('/internal/ingest/'.length)));
-      if (path === '/internal/enrich') return json(await enrichOnce(env));
-      if (path === '/internal/images') return json(await refreshImages(env));
-      if (path === '/internal/prune') return json(await prune(env));
-      if (path === '/internal/suggest') return json(await refreshSuggestions(env));
-      if (path === '/internal/follow') return json(await followOnce(env.DB, geminiConfig(env)));
-      if (path === '/internal/notify') return json(await notifyOnce(env.DB, notifyConfig(env)));
-      // ?at=<ms> lets the owner test a scheduled note outside its time window.
-      if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), Number(url.searchParams.get('at')) || Date.now()));
-      return json({ error: 'not found' }, 404);
+  async fetch(request: Request, env: Env): Promise<Response> {
+    // Uptime monitors often check with HEAD: answer it like GET, without a body.
+    if (request.method === 'HEAD') {
+      const res = await route(new Request(request.url, { method: 'GET', headers: request.headers }), env);
+      return new Response(null, { status: res.status, headers: res.headers });
     }
-
-    if (path === '/health') return json({ ok: true, time: Date.now() });
-
-    if (path === '/v1/feed' && req.method === 'GET') {
-      return cached(`feed${url.search}`, 30, async () => {
-        const region = url.searchParams.get('region');
-        const category = url.searchParams.get('category');
-        const before = Number(url.searchParams.get('before')) || undefined;
-        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
-        const items = await queryFeed(env.DB, {
-          region: region === 'india' || region === 'global' ? region : undefined,
-          category: category && (CATEGORIES as readonly string[]).includes(category) ? category : undefined,
-          before,
-          limit,
-        }, await photosFor(env));
-        const last = items[items.length - 1];
-        return json(
-          { items, nextBefore: items.length === limit && last ? last.feedAt : null },
-          200,
-          { 'cache-control': 'public, max-age=30' },
-        );
-      });
-    }
-
-    if (path === '/v1/search' && req.method === 'GET') {
-      return cached(`search${url.search}`, 60, async () => {
-        const q = (url.searchParams.get('q') ?? '').slice(0, 100);
-        const before = Number(url.searchParams.get('before')) || undefined;
-        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
-        const items = await searchStories(env.DB, q, { before, limit }, await photosFor(env));
-        const last = items[items.length - 1];
-        return json({ items, nextBefore: items.length === limit && last ? last.publishedAt : null }, 200, { 'cache-control': 'public, max-age=60' });
-      });
-    }
-
-    // News about followed companies: ?names=Tata Motors|Infosys (the app's "Following" tab).
-    if (path === '/v1/following' && req.method === 'GET') {
-      return cached(`following${url.search}`, 30, async () => {
-        const names = (url.searchParams.get('names') ?? '').split('|').map((n) => n.trim()).filter(Boolean).slice(0, MAX_FOLLOWS);
-        const before = Number(url.searchParams.get('before')) || undefined;
-        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
-        const items = await companyStories(env.DB, names, { before, limit }, await photosFor(env));
-        const last = items[items.length - 1];
-        return json({ items, nextBefore: items.length === limit && last ? last.publishedAt : null }, 200, { 'cache-control': 'public, max-age=30' });
-      });
-    }
-
-    // Shared story page: /s/<id> (rich link previews + "Read full story" + "Get the app").
-    if (path.startsWith('/s/') && req.method === 'GET') {
-      const id = path.slice(3).toLowerCase();
-      if (!/^[a-f0-9]{32}$/.test(id)) return Response.redirect(`${url.origin}/`, 302);
-      const res = await cached(`page/${id}`, 600, async () => {
-        const story = await getStory(env.DB, id, await photosFor(env));
-        if (!story) return new Response('not found', { status: 404 });
-        return new Response(storyPage(story as unknown as SharedStory, `${url.origin}/s/${id}`, url.origin), {
-          headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600', ...HTML_SECURITY_HEADERS },
-        });
-      });
-      return res.status === 404 ? Response.redirect(`${url.origin}/`, 302) : res;
-    }
-
-    if (path.startsWith('/v1/story/') && req.method === 'GET') {
-      const id = path.slice('/v1/story/'.length);
-      if (!/^[a-f0-9]{32}$/.test(id)) return json({ error: 'not found' }, 404);
-      return cached(`story/${id}`, 300, async () => {
-        const story = await getStory(env.DB, id, await photosFor(env));
-        return story ? json(story, 200, { 'cache-control': 'public, max-age=300' }) : json({ error: 'not found' }, 404);
-      });
-    }
-
-    if (path === '/v1/devices/test' && req.method === 'POST') {
-      let body: Record<string, unknown>;
-      try { body = (await req.json()) as Record<string, unknown>; } catch { return json({ error: 'invalid JSON' }, 400); }
-      if (!isExpoToken(body.token)) return json({ error: 'invalid token' }, 400);
-      // Only phones registered for alerts can ask for a test, at most once a minute (kept in memory, no database writes).
-      if (tooMany(`test-ip:${clientIp(req)}`, 2, 60) || tooMany(`test-token:${body.token}`, 1, 60)) {
-        return json({ ok: false, stage: 'limit', error: 'TooSoon', message: 'Please wait a minute before sending another test.' });
-      }
-      const dev = await env.DB.prepare('SELECT 1 AS ok FROM devices WHERE token = ?1').bind(body.token).first<{ ok: number }>();
-      if (!dev) return json({ ok: false, stage: 'register', error: 'NotRegistered', message: 'This phone is not registered for alerts on the server yet.' });
-      return json(await sendTestPush(body.token));
-    }
-
-    if (path === '/v1/devices' && (req.method === 'POST' || req.method === 'DELETE')) {
-      if (tooMany(`devices:${clientIp(req)}`, 30, 3600)) return json({ error: 'too many requests' }, 429);
-      let body: Record<string, unknown>;
-      try { body = (await req.json()) as Record<string, unknown>; } catch { return json({ error: 'invalid JSON' }, 400); }
-      if (!isExpoToken(body.token)) return json({ error: 'invalid token' }, 400);
-      if (req.method === 'DELETE') { await deleteDevice(env.DB, body.token); return json({ ok: true }); }
-      const region = body.region === 'india' || body.region === 'global' ? body.region : 'all';
-      const platform = body.platform === 'android' ? 'android' : 'ios';
-      await upsertDevice(env.DB, {
-        token: body.token, platform, region, quietHours: body.quietHours !== false,
-        morning: body.morning !== false, marketOpen: body.marketOpen !== false, breaking: body.breaking !== false,
-        evening: body.evening !== false, followAlerts: body.followAlerts !== false,
-      }, Date.now());
-      // Older app versions don't send the list: leave their follows untouched.
-      const follows = normalizeFollows(body.follows);
-      if (follows) await setFollows(env.DB, body.token, follows);
-      return json({ ok: true });
-    }
-
-    // Search suggestions: the whole list (a few hundred names) so the app can suggest instantly while typing.
-    if (path === '/v1/suggest' && req.method === 'GET') {
-      return cached('suggest', 600, async () => {
-        let row = await getKv(env.DB, SUGGEST_KEY);
-        if (!row) { await refreshSuggestions(env); row = await getKv(env.DB, SUGGEST_KEY); }
-        return new Response(row?.value ?? '{"terms":[]}', {
-          headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=1800' },
-        });
-      });
-    }
-
-    if (path === '/v1/trending' && req.method === 'GET') {
-      return cached('trending', 300, async () => {
-        const companies = await trendingCompanies(env.DB, Date.now() - 24 * 3_600_000);
-        return json({ companies }, 200, { 'cache-control': 'public, max-age=300' });
-      });
-    }
-
-    if (path === '/v1/sources') {
-      const states = await getSourceStates(env.DB);
-      return json(
-        SOURCES.map((s) => {
-          const st = states.get(s.id);
-          return { id: s.id, name: s.name, region: s.region, kind: s.kind, enabled: s.enabled, lastOkAt: st?.last_ok_at ?? null, lastError: st?.last_error ?? null };
-        }),
-      );
-    }
-
-    return json({ error: 'not found' }, 404);
+    return route(request, env);
   },
 } satisfies ExportedHandler<Env>;
+
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname;
+
+  if (path.startsWith('/internal/')) {
+    if (!sameSecret(req.headers.get('x-internal-key'), env.INTERNAL_KEY)) return json({ error: 'forbidden' }, 403);
+    if (path.startsWith('/internal/ingest/')) return json(await ingestOne(env, path.slice('/internal/ingest/'.length)));
+    if (path === '/internal/enrich') return json(await enrichOnce(env));
+    if (path === '/internal/images') return json(await refreshImages(env));
+    if (path === '/internal/prune') return json(await prune(env));
+    if (path === '/internal/suggest') return json(await refreshSuggestions(env));
+    if (path === '/internal/monitor') return json(await monitorOnce(env, PUBLIC_ORIGIN));
+    if (path === '/internal/follow') return json(await followOnce(env.DB, geminiConfig(env)));
+    if (path === '/internal/notify') return json(await notifyOnce(env.DB, notifyConfig(env)));
+    // ?at=<ms> lets the owner test a scheduled note outside its time window.
+    if (path === '/internal/digest') return json(await digestOnce(env.DB, geminiConfig(env), Number(url.searchParams.get('at')) || Date.now()));
+    return json({ error: 'not found' }, 404);
+  }
+
+  if (path === '/health') return json({ ok: true, time: Date.now() });
+
+  // Full health report for uptime monitors and you: HTTP 503 when something is critical (?strict=1: also on warnings).
+  if (path === '/health/status' && req.method === 'GET') {
+    const report = await healthReport(env);
+    const bad = report.status === 'critical' || (url.searchParams.get('strict') === '1' && report.status === 'warn');
+    return json(report, bad ? 503 : 200, { 'cache-control': 'no-store' });
+  }
+
+  if (path === '/v1/feed' && req.method === 'GET') {
+    return cached(`feed${url.search}`, 30, async () => {
+      const region = url.searchParams.get('region');
+      const category = url.searchParams.get('category');
+      const before = parseCursor(url.searchParams.get('before'));
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
+      const items = await queryFeed(env.DB, {
+        region: region === 'india' || region === 'global' ? region : undefined,
+        category: category && (CATEGORIES as readonly string[]).includes(category) ? category : undefined,
+        before,
+        limit,
+      }, await photosFor(env));
+      const last = items[items.length - 1];
+      return json(
+        { items, nextBefore: items.length === limit && last ? cursorOf(last.feedAt as number, last.id as string) : null },
+        200,
+        { 'cache-control': 'public, max-age=30' },
+      );
+    });
+  }
+
+  if (path === '/v1/search' && req.method === 'GET') {
+    return cached(`search${url.search}`, 60, async () => {
+      const q = (url.searchParams.get('q') ?? '').slice(0, 100);
+      const before = parseCursor(url.searchParams.get('before'));
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
+      const items = await searchStories(env.DB, q, { before, limit }, await photosFor(env));
+      const last = items[items.length - 1];
+      return json({ items, nextBefore: items.length === limit && last ? cursorOf(last.publishedAt as number, last.id as string) : null }, 200, { 'cache-control': 'public, max-age=60' });
+    });
+  }
+
+  // News about followed companies: ?names=Tata Motors|Infosys (the app's "Following" tab).
+  if (path === '/v1/following' && req.method === 'GET') {
+    return cached(`following${url.search}`, 30, async () => {
+      const names = (url.searchParams.get('names') ?? '').split('|').map((n) => n.trim()).filter(Boolean).slice(0, MAX_FOLLOWS);
+      const before = parseCursor(url.searchParams.get('before'));
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
+      const items = await companyStories(env.DB, names, { before, limit }, await photosFor(env));
+      const last = items[items.length - 1];
+      return json({ items, nextBefore: items.length === limit && last ? cursorOf(last.publishedAt as number, last.id as string) : null }, 200, { 'cache-control': 'public, max-age=30' });
+    });
+  }
+
+  // Shared story page: /s/<id> (rich link previews + "Read full story" + "Get the app").
+  if (path.startsWith('/s/') && req.method === 'GET') {
+    const id = path.slice(3).toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(id)) return Response.redirect(`${url.origin}/`, 302);
+    const res = await cached(`page/${id}`, 600, async () => {
+      const story = await getStory(env.DB, id, await photosFor(env));
+      if (!story) return new Response('not found', { status: 404 });
+      return new Response(storyPage(story as unknown as SharedStory, `${url.origin}/s/${id}`, url.origin), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600', ...HTML_SECURITY_HEADERS },
+      });
+    });
+    return res.status === 404 ? Response.redirect(`${url.origin}/`, 302) : res;
+  }
+
+  if (path.startsWith('/v1/story/') && req.method === 'GET') {
+    const id = path.slice('/v1/story/'.length);
+    if (!/^[a-f0-9]{32}$/.test(id)) return json({ error: 'not found' }, 404);
+    return cached(`story/${id}`, 300, async () => {
+      const story = await getStory(env.DB, id, await photosFor(env));
+      return story ? json(story, 200, { 'cache-control': 'public, max-age=300' }) : json({ error: 'not found' }, 404);
+    });
+  }
+
+  if (path === '/v1/devices/test' && req.method === 'POST') {
+    let body: Record<string, unknown>;
+    try { body = (await req.json()) as Record<string, unknown>; } catch { return json({ error: 'invalid JSON' }, 400); }
+    if (!isExpoToken(body.token)) return json({ error: 'invalid token' }, 400);
+    // Only phones registered for alerts can ask for a test, at most once a minute (kept in memory, no database writes).
+    if (tooMany(`test-ip:${clientIp(req)}`, 2, 60) || tooMany(`test-token:${body.token}`, 1, 60)) {
+      return json({ ok: false, stage: 'limit', error: 'TooSoon', message: 'Please wait a minute before sending another test.' });
+    }
+    const dev = await env.DB.prepare('SELECT 1 AS ok FROM devices WHERE token = ?1').bind(body.token).first<{ ok: number }>();
+    if (!dev) return json({ ok: false, stage: 'register', error: 'NotRegistered', message: 'This phone is not registered for alerts on the server yet.' });
+    return json(await sendTestPush(body.token));
+  }
+
+  if (path === '/v1/devices' && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (tooMany(`devices:${clientIp(req)}`, 30, 3600)) return json({ error: 'too many requests' }, 429);
+    let body: Record<string, unknown>;
+    try { body = (await req.json()) as Record<string, unknown>; } catch { return json({ error: 'invalid JSON' }, 400); }
+    if (!isExpoToken(body.token)) return json({ error: 'invalid token' }, 400);
+    if (req.method === 'DELETE') { await deleteDevice(env.DB, body.token); return json({ ok: true }); }
+    const region = body.region === 'india' || body.region === 'global' ? body.region : 'all';
+    const platform = body.platform === 'android' ? 'android' : 'ios';
+    await upsertDevice(env.DB, {
+      token: body.token, platform, region, quietHours: body.quietHours !== false,
+      morning: body.morning !== false, marketOpen: body.marketOpen !== false, breaking: body.breaking !== false,
+      evening: body.evening !== false, followAlerts: body.followAlerts !== false,
+    }, Date.now());
+    // Older app versions don't send the list: leave their follows untouched.
+    const follows = normalizeFollows(body.follows);
+    if (follows) await setFollows(env.DB, body.token, follows);
+    return json({ ok: true });
+  }
+
+  // Search suggestions: the whole list (a few hundred names) so the app can suggest instantly while typing.
+  if (path === '/v1/suggest' && req.method === 'GET') {
+    return cached('suggest', 600, async () => {
+      let row = await getKv(env.DB, SUGGEST_KEY);
+      if (!row) { await refreshSuggestions(env); row = await getKv(env.DB, SUGGEST_KEY); }
+      return new Response(row?.value ?? '{"terms":[]}', {
+        headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=1800' },
+      });
+    });
+  }
+
+  if (path === '/v1/trending' && req.method === 'GET') {
+    return cached('trending', 300, async () => {
+      const companies = await trendingCompanies(env.DB, Date.now() - 24 * 3_600_000);
+      return json({ companies }, 200, { 'cache-control': 'public, max-age=300' });
+    });
+  }
+
+  if (path === '/v1/sources') {
+    const states = await getSourceStates(env.DB);
+    return json(
+      SOURCES.map((s) => {
+        const st = states.get(s.id);
+        return { id: s.id, name: s.name, region: s.region, kind: s.kind, enabled: s.enabled, lastOkAt: st?.last_ok_at ?? null, lastError: st?.last_error ?? null };
+      }),
+    );
+  }
+
+  return json({ error: 'not found' }, 404);
+}
 
 /**
  * Runs an internal job as its own invocation through the SELF binding (separate CPU budget).
@@ -315,6 +348,7 @@ async function runJob(env: Env, path: string): Promise<void> {
     : path === '/internal/images' ? await refreshImages(env)
     : path === '/internal/prune' ? await prune(env)
     : path === '/internal/suggest' ? await refreshSuggestions(env)
+    : path === '/internal/monitor' ? await monitorOnce(env, PUBLIC_ORIGIN)
     : await ingestOne(env, path.slice('/internal/ingest/'.length));
   console.log(path, '(inline)', JSON.stringify(result).slice(0, 200));
 }
@@ -365,6 +399,7 @@ async function enrichOnce(env: Env) {
       if (!(e instanceof TransientError) || !env.GEMINI_FALLBACK_MODEL) throw e;
       out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_FALLBACK_MODEL }, stories);
     }
+    await saveSourceState(env.DB, '__gemini', now, { ok: true }).catch(() => {});
     let ok = 0;
     let major = 0;
     for (const o of out) {
@@ -378,6 +413,7 @@ async function enrichOnce(env: Env) {
     return { enriched: ok, failed: out.length - ok, major };
   } catch (e) {
     // On rate limit / overload, release without counting it as a failed attempt.
+    await saveSourceState(env.DB, '__gemini', now, { ok: false, error: String((e as Error).message).slice(0, 200) }).catch(() => {});
     if (e instanceof RateLimitError || e instanceof TransientError) await releaseLease(env.DB, leased.map((l) => l.story.id));
     else for (const l of leased) await markFailed(env.DB, l.story.id, String((e as Error).message), l.attempts);
     return { enriched: 0, major: 0, error: String((e as Error).message) };
@@ -405,6 +441,28 @@ async function prune(env: Env) {
   const deleted = await pruneOld(env.DB, now - days * 86_400_000);
   await saveSourceState(env.DB, PRUNE_STATE_ID, now, { ok: true, newItems: deleted });
   return { deleted, keptDays: days };
+}
+
+// ---- Monitoring ----
+const PUBLIC_ORIGIN = 'https://fingist-api.fingist-sandip.workers.dev';
+let reportMemo: { until: number; report: Report } | null = null;
+
+/** Health report, computed at most once a minute per server instance. */
+async function healthReport(env: Env): Promise<Report> {
+  if (reportMemo && reportMemo.until > Date.now()) return reportMemo.report;
+  const report = evaluate(await collect(env));
+  reportMemo = { until: Date.now() + 60_000, report };
+  return report;
+}
+
+/** Every 10 minutes: check health and email the owner when something starts, changes, lasts or is fixed. */
+async function monitorOnce(env: Env, origin: string) {
+  const now = Date.now();
+  const report = evaluate(await collect(env, now));
+  reportMemo = { until: now + 60_000, report };
+  const email = await maybeEmail(env, report, `${origin}/health/status`, now).catch((e) => `email error: ${(e as Error).message}`);
+  await saveSourceState(env.DB, '__monitor', now, { ok: report.status === 'ok', error: report.status === 'ok' ? undefined : report.status }).catch(() => {});
+  return { status: report.status, problems: report.checks.filter((c) => c.level !== 'ok').map((c) => c.id), email };
 }
 
 const SUGGEST_KEY = 'suggest';
