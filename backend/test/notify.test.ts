@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildMessage, eligible, isRepeat, notableGapMinutes } from '../src/notify/notify';
-import { isSameEvent, looksLikeSameEvent } from '../src/notify/sameEvent';
+import { checkSameEvent, isSameEvent, looksLikeSameEvent } from '../src/notify/sameEvent';
 import { inQuietHours, isExpoToken, istParts, sendPush } from '../src/notify/push';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -129,6 +129,12 @@ describe('same event, different words', () => {
     expect(await isSameEvent(buffett, [], { apiKey: 'k', model: 'm' }, ask)).toBe(false);
     expect(ask).not.toHaveBeenCalled();
     expect(await isSameEvent({ title: 'RBI keeps repo rate unchanged', summary: 'The RBI kept the repo rate at 5.5%.' }, [buffett], { apiKey: 'k', model: 'm' }, ask)).toBe(false);
+  });
+  it('reports "unknown" when the AI cannot answer, so the alert waits and is checked again', async () => {
+    const down = vi.fn(async () => { throw new Error('429 quota'); });
+    const g = { apiKey: 'k', model: 'm' };
+    expect(await checkSameEvent({ title: 'Tesla market value wiped out', summary: 'Tesla shares fell.' }, [buffett], g, down)).toBe('unknown');
+    expect(await checkSameEvent(buffett, [], g, down)).toBe('new');
   });
   it('lets genuinely different news through the word check', () => {
     expect(looksLikeSameEvent({ title: 'Tata Steel scraps APL Apollo sale', summary: 'Tata Steel terminated the sale.' }, [buffett])).toBe(false);

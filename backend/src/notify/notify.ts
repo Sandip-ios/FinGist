@@ -3,7 +3,7 @@ import { generateJson, type GeminiConfig } from '../enrich/gemini';
 import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
 import { jaccard, titleTokens } from '../ingest/dedupe';
 import { recentlyFollowAlerted } from './follow';
-import { isSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
+import { checkSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
 import { inRegion, regionSql, type RegionTagged } from '../data/region';
 import { recentAlerts } from '../store/db';
 import { composeNumbers, numbersMessage, NUMBERS_KINDS, type NumbersKind } from './marketNumbers';
@@ -19,7 +19,7 @@ const STATE_ID = '__notify';
 /** Today's number of alerts (all kinds) is kept under this audience key in alert_counts. */
 const TOTAL = 'total';
 
-interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null; companies?: string | null; alert_level?: string | null }
+interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null; companies?: string | null; alert_level?: string | null; published_at?: number }
 interface Device { token: string; region: string; quiet_hours: number; morning?: number; market_open?: number; breaking?: number }
 
 /**
@@ -89,7 +89,7 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   // Stories enriched before alert levels existed count as notable when marked high relevance.
   const { results: candidates } = await db
     .prepare(
-      `SELECT id, title, summary, category, region, region_impact, companies, COALESCE(alert_level, CASE WHEN relevance = 'high' THEN 'notable' END) AS alert_level
+      `SELECT id, title, summary, category, region, region_impact, companies, published_at, COALESCE(alert_level, CASE WHEN relevance = 'high' THEN 'notable' END) AS alert_level
        FROM stories
        WHERE status = 'ready' AND summary IS NOT NULL AND notified_at IS NULL AND published_at > ?1
          AND (alert_level = 'major' OR (published_at > ?2 AND (alert_level = 'notable' OR (alert_level IS NULL AND relevance = 'high'))))
@@ -107,7 +107,10 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
     if (isRepeat(c, sent)) { repeats.push(c.id); continue; }
     if (c.alert_level !== 'major' && !notableAllowed) continue; // may still go out later while fresh
     // Same event as an earlier alert, worded differently (e.g. several publishers' headlines about one death)?
-    if (await isSameEvent(c, sent, cfg.gemini)) { repeats.push(c.id); continue; }
+    const answer = await checkSameEvent(c, sent, cfg.gemini);
+    if (answer === 'same') { repeats.push(c.id); continue; }
+    // The AI check could not answer (e.g. its limit): wait up to 10 minutes and try again, then send anyway.
+    if (answer === 'unknown' && now - (c.published_at ?? now) < 10 * 60_000) continue;
     pick = c;
     break;
   }
