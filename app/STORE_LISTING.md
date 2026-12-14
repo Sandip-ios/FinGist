@@ -150,20 +150,13 @@ Headlines and labels are at the top of `frame.js`. No iPad screenshots are neede
 
 ### Notes for the reviewer
 ```
-FinGist is a market news reader. No login is needed.
+FinGist is a market news reader. No login needed.
 
-How it works: our server reads public RSS feeds from news publishers and regulators (Economic Times, Times of India, Mint, Hindustan Times, Indian Express, BusinessLine, CNBC-TV18, MarketWatch, BBC, RBI, SEBI, US Federal Reserve, Bank of England). Each card shows the publisher's headline, a short summary created automatically from the headline and the feed's own description, the publisher's name, and a "Read full story" button that opens the original article. Full articles are never copied. Card photos are representative images from Unsplash/Pexels with photographer credit.
+Cards show the publisher's headline, an automatic short summary from public RSS feeds, and a link to the original article. Full articles are never copied.
 
-New in 1.1:
-- When several publishers report the same news, the card lists their headlines under "More on this story". Each headline shows its publisher's name and opens that publisher's original article. Busy stories (for example a large company's results) usually show this on the first few cards.
-- Read stories are marked "Read", and a "Continue where you left off" button appears after a break.
-- The rating request uses Apple's standard review prompt (SKStoreReviewController) only after regular use. It offers no reward.
+New in 1.1: "More on this story" lists other publishers' headlines on the same news, each opening the original article. Read stories are marked, and the rating request uses Apple's standard prompt.
 
-Notifications: the app asks for permission on first launch. Alerts are news only (no marketing): morning market mood, market open, evening wrap, major news and news about companies the user follows. All can be turned off in More → Notifications.
-
-To try "Follow": tap the search icon, type "Infosys" and tap Follow. A Following tab appears.
-
-The app gives news only, not investment advice, as stated in the app and the Terms.
+Alerts are news only and can be turned off in More → Notifications. News only, not investment advice.
 ```
 
 ## 8. Encryption (export compliance)
