@@ -42,7 +42,13 @@ function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<
 /** Followed company names, once loaded from the phone (left out before that, so the server keeps its copy). */
 let followNames: string[] | undefined;
 
+/** The phone's time zone (e.g. "Asia/Dubai"), so the server can respect local night hours for people abroad. */
+function phoneTimeZone(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
+}
+
 const devicePrefs = (p: AlertPrefs) => ({
+  tz: phoneTimeZone(),
   region: p.region, quietHours: p.quietHours, morning: p.morning, marketOpen: p.marketOpen, breaking: p.breaking,
   // News about followed companies is always on: following a company is the request for its alerts.
   evening: p.evening, followAlerts: true, ...(followNames ? { follows: followNames } : {}),

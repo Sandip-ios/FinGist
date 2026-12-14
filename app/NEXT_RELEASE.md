@@ -31,6 +31,9 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       and read 15+ stories, right after finishing a story; at most 3 times, 4+ months apart (the stores limit it too).
       Uses expo-store-review, already in the app (no new native module).
 
+- [ ] **Time zone sent with alert settings** (e.g. "Asia/Dubai"; the server ignores it for now). Lets the server later
+      keep quiet hours and alert times in local time for people outside India, without another app release.
+
 - [ ] **Reliability fixes from the full test (Dec 2026)**:
       - network requests give up after 15 s, so a bad connection shows "Couldn't load news" + Try again instead of loading forever
       - a card photo that fails to load shows the category design (cards and search thumbnails) instead of an empty box

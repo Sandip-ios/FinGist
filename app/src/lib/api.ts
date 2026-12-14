@@ -63,7 +63,7 @@ export async function fetchStory(id: string): Promise<Story | null> {
   return (await res.json()) as Story;
 }
 
-export async function saveDevice(d: { token: string; platform: string; region: RegionFilter; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean; follows?: string[] }): Promise<void> {
+export async function saveDevice(d: { token: string; platform: string; tz?: string; region: RegionFilter; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean; follows?: string[] }): Promise<void> {
   const res = await get(`${API_URL}/v1/devices`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
   if (!res.ok) throw new Error(`Server error (${res.status})`);
 }
