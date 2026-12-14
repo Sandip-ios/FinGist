@@ -20,7 +20,7 @@ import { StackedCell } from './StackedCell';
 const PAGE_SIZE = 30;
 
 /** One category's stories as full-height cards that snap one at a time; pull down on the first card to refresh. */
-export function CategoryFeed({ region, category }: { region: RegionFilter; category: string | null }) {
+export function CategoryFeed({ region, category, topSignal = 0 }: { region: RegionFilter; category: string | null; topSignal?: number }) {
   const t = useTheme();
   const [h, setH] = useState(0);
   const [index, setIndex] = useState(0);
@@ -140,6 +140,16 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     setPulling(false);
     goTop();
   }, [query, goTop]);
+
+  // Tab tapped again (or the logo): back to the newest story and check for new ones, like pull-to-refresh.
+  const lastSignal = useRef(topSignal);
+  useEffect(() => {
+    if (topSignal === lastSignal.current) return;
+    lastSignal.current = topSignal;
+    Haptics.selectionAsync().catch(() => {});
+    goTop();
+    query.refetch().catch(() => {});
+  }, [topSignal, goTop, query]);
 
   const onSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!h) return;

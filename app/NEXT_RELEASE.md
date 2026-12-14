@@ -18,6 +18,9 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       "Continue where you left off" pill that jumps to the card you were reading (per tab and region, kept for
       18 hours; shown only when 2+ newer stories are above it; loads older pages if needed; ✕ to dismiss).
 
+- [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
+      newest story and check for new news, instead of swiping all the way up.
+
 - [ ] **Read status**: a story counts as read after 3 seconds on its card or when its article is opened (also
       headlines under "More on this story" and saved stories). Read cards show "✓ Read" on the photo; read items in
       the related list, Search and Saved are greyed with "✓ Read". Kept on the phone for 7 days. The tag shows when

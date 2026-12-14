@@ -86,7 +86,11 @@ export function FeedScreen() {
   }, []);
   useAlertTaps(openStory);
 
+  // Tapping the tab you are already on (or the FinGist logo) goes back to the newest story and refreshes.
+  const [topTap, setTopTap] = useState<{ tab: number; n: number }>({ tab: -1, n: 0 });
+  const backToTop = (i: number) => setTopTap((p) => ({ tab: i, n: p.n + 1 }));
   const selectTab = (i: number) => {
+    if (i === tab) { backToTop(i); return; }
     setTab(i);
     pager.current?.setPage(i);
   };
@@ -96,12 +100,12 @@ export function FeedScreen() {
     <OpenSearchContext.Provider value={openSearch}>
     <View style={[s.root, { backgroundColor: t.bg, paddingTop: insets.top }]}>
       <View style={s.header}>
-        <View>
+        <Pressable onPress={() => backToTop(tab)} accessibilityRole="button" accessibilityLabel="Back to the latest news">
           <Text style={[s.logo, { color: t.isDark ? '#fff' : BRAND.navy }]}>
             Fin<Text style={{ color: t.isDark ? BRAND.lime : '#5fa80f' }}>Gist</Text>
           </Text>
           <Text style={[s.date, { color: t.textMuted }]}>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-        </View>
+        </Pressable>
         <View style={s.headerIcons}>
           <View ref={searchSavedRef} collapsable={false} style={s.headerIcons}>
           <Pressable ref={searchRef} onPress={() => setSearchOpen(true)} hitSlop={10} accessibilityLabel="Search news">
@@ -129,7 +133,7 @@ export function FeedScreen() {
         <Pager key={`${resumeKey}-${tabs.length}`} ref={pager} initialPage={tab} onPageSelected={setTab}>
           {tabs.map((c, i) => (
             <View key={c.id ?? 'top'} collapsable={false} style={{ flex: 1 }}>
-              {Math.abs(i - tab) <= 1 ? <CategoryFeed key={`${region}-${resumeKey}`} region={region} category={c.id} /> : null}
+              {Math.abs(i - tab) <= 1 ? <CategoryFeed key={`${region}-${resumeKey}`} region={region} category={c.id} topSignal={topTap.tab === i ? topTap.n : 0} /> : null}
             </View>
           ))}
         </Pager>
