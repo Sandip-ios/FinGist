@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSuggestions, fetchTrending, searchStories } from '../lib/api';
+import { readAt, useReadVersion } from '../lib/readStories';
 import { followKey } from '../lib/companyKey';
 import { TOPIC_TERMS, suggest, type Suggestion } from '../lib/suggest';
 import { useRecentSearches } from '../lib/recentSearches';
@@ -30,6 +31,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
   // True while the person is typing: shows suggestions under the search box.
   const [typing, setTyping] = useState(false);
   const recent = useRecentSearches();
+  const readVersion = useReadVersion();
 
   // Opened from a company tag: search for it straight away (and close any open card).
   useEffect(() => {
@@ -192,6 +194,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
               )
             }
             ListFooterComponent={results.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: 8 }} /> : undefined}
+            extraData={readVersion}
             renderItem={({ item, index }) => {
               const cat = categoryMeta(item.category);
               return (
@@ -201,8 +204,8 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
                 >
                   <Thumb story={item} style={st.thumb} />
                   <View style={{ flex: 1 }}>
-                    <Text style={st.rowTitle} numberOfLines={3}>{item.title}</Text>
-                    <Text style={st.rowMeta}>{cat.label} · {item.source} · <TimeAgo ms={item.publishedAt} /></Text>
+                    <Text style={[st.rowTitle, readAt(item.id) !== undefined && { color: t.textMuted, fontWeight: '600' }]} numberOfLines={3}>{item.title}</Text>
+                    <Text style={st.rowMeta}>{cat.label} · {item.source} · <TimeAgo ms={item.publishedAt} />{readAt(item.id) !== undefined ? '  ·  ✓ Read' : ''}</Text>
                   </View>
                 </Pressable>
               );

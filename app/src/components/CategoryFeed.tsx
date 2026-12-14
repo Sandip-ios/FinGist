@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { fetchFeed, fetchFollowing } from '../lib/api';
 import { useFollows } from '../lib/follows';
+import { useMarkReadAfter } from '../lib/readStories';
 import { getReadingPlace, saveReadingPlace, type ReadingPlace } from '../lib/readingPlace';
 import { useTour } from '../lib/tour';
 import type { RegionFilter, Story } from '../lib/types';
@@ -93,6 +94,9 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
   useEffect(() => {
     if (category === null && h > 0 && items.length > 0) tour.startIfFirstTime();
   }, [category, h, items.length, tour]);
+
+  // Staying on a card for a few seconds marks it read.
+  useMarkReadAfter(h > 0 ? items[index]?.id : undefined);
 
   const placeIdx = place ? items.findIndex((x) => x.id === place.id) : -1;
   // Many new stories since the break: load older pages (up to 4) until the reader's card is in the list.

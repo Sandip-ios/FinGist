@@ -4,12 +4,14 @@ import * as WebBrowser from 'expo-web-browser';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../lib/bookmarks';
+import { markRead, readAt, useReadVersion } from '../lib/readStories';
 import { TimeAgo } from './TimeAgo';
 import { BRAND, categoryMeta, useTheme } from '../theme';
 import { SwipeToClose } from './SwipeToClose';
 
 export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme();
+  const readVersion = useReadVersion();
   const insets = useSafeAreaInsets();
   const { saved, remove } = useBookmarks();
   return (
@@ -33,11 +35,12 @@ export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: ()
               <Text style={[s.emptySub, { color: t.textMuted }]}>Tap the bookmark on any story to read it later.</Text>
             </View>
           }
+          extraData={readVersion}
           renderItem={({ item }) => {
             const cat = categoryMeta(item.category);
             return (
               <Pressable
-                onPress={() => WebBrowser.openBrowserAsync(item.url, { controlsColor: BRAND.navy }).catch(() => {})}
+                onPress={() => { markRead(item.id); WebBrowser.openBrowserAsync(item.url, { controlsColor: BRAND.navy }).catch(() => {}); }}
                 style={({ pressed }) => [s.row, { backgroundColor: t.card, borderColor: t.border }, pressed && { opacity: 0.85 }]}
               >
                 {item.image ? (
@@ -48,8 +51,8 @@ export function SavedSheet({ visible, onClose }: { visible: boolean; onClose: ()
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
-                  <Text style={[s.title, { color: t.text }]} numberOfLines={3}>{item.title}</Text>
-                  <Text style={[s.meta, { color: t.textMuted }]}>{item.source} · <TimeAgo ms={item.publishedAt} /></Text>
+                  <Text style={[s.title, { color: readAt(item.id) !== undefined ? t.textMuted : t.text }]} numberOfLines={3}>{item.title}</Text>
+                  <Text style={[s.meta, { color: t.textMuted }]}>{item.source} · <TimeAgo ms={item.publishedAt} />{readAt(item.id) !== undefined ? '  ·  ✓ Read' : ''}</Text>
                 </View>
                 <Pressable onPress={() => remove(item.id)} hitSlop={10} accessibilityLabel="Remove from saved">
                   <Ionicons name="bookmark" size={22} color={t.isDark ? BRAND.lime : BRAND.navy} />

@@ -11,6 +11,7 @@ import { useTour } from '../lib/tour';
 import { TimeAgo } from './TimeAgo';
 import { RELATED_HEAD_H, RELATED_MORE_H, RELATED_ROW_H, RelatedList } from './RelatedList';
 import { markSeen } from '../lib/seenStories';
+import { markRead, useReadBefore } from '../lib/readStories';
 import { useShareStory } from '../lib/shareStory';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, RELEVANCE, SENTIMENT, sourceColor, useTheme, type Theme } from '../theme';
@@ -87,8 +88,10 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
   const total = Math.max(story.relatedCount ?? 0, related.length);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
 
+  const wasRead = useReadBefore(story.id);
   const openArticle = async () => {
     Haptics.selectionAsync().catch(() => {});
+    markRead(story.id);
     await WebBrowser.openBrowserAsync(story.url, {
       controlsColor: BRAND.navy,
       toolbarColor: t.isDark ? '#0b1222' : '#ffffff',
@@ -161,8 +164,14 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
             <Text style={s.source} numberOfLines={1}>{story.source}</Text>
             <Text style={s.dot}>•</Text>
             <Text style={s.time}><TimeAgo ms={story.publishedAt} /></Text>
+            {wasRead ? (
+              <View style={[s.readTag, !(story.updated && hasRelated) && { marginLeft: 'auto' }]} accessibilityLabel="You have read this story">
+                <Ionicons name="checkmark-done" size={13} color="#fff" />
+                <Text style={s.readTagText}>Read</Text>
+              </View>
+            ) : null}
             {story.updated && hasRelated ? (
-              <View style={s.updated} accessibilityLabel="Updated with a new development">
+              <View style={[s.updated, wasRead && { marginLeft: 6 }]} accessibilityLabel="Updated with a new development">
                 <Text style={s.updatedText}>UPDATED</Text>
               </View>
             ) : null}
@@ -174,7 +183,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
           <View onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
           {expanded && (
             <Text style={s.expandedMeta} numberOfLines={1}>
-              {story.source} · <TimeAgo ms={story.publishedAt} />{story.updated ? '  ·  UPDATED' : ''}
+              {story.source} · <TimeAgo ms={story.publishedAt} />{story.updated ? '  ·  UPDATED' : ''}{wasRead ? '  ·  ✓ Read' : ''}
             </Text>
           )}
           <Text style={s.title} accessibilityRole="header" numberOfLines={5}>{story.title}</Text>
@@ -326,6 +335,8 @@ const styles = (t: Theme) =>
     moreBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 6, paddingHorizontal: 12, height: COMPACT_BAR_H - 6, borderRadius: 12, backgroundColor: t.chip },
     moreBarText: { flex: 1, color: t.chipText, fontSize: 13.5, fontWeight: '800' },
     moreBarSources: { color: t.textMuted, fontWeight: '600', fontSize: 12.5 },
+    readTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(15,23,42,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
+    readTagText: { color: '#fff', fontSize: 11, fontWeight: '800' },
     updated: { marginLeft: 'auto', backgroundColor: BRAND.lime, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 },
     updatedText: { color: '#0b1530', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.3 },
     expandedMeta: { color: t.textMuted, fontSize: 12.5, fontWeight: '700', marginBottom: 6 },

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RelatedItem } from '../lib/types';
 import { BRAND, useTheme, type Theme } from '../theme';
 import { TimeAgo } from './TimeAgo';
+import { markRead, useReadVersion, readAt } from '../lib/readStories';
 
 /** Heights used to work out how many headlines fit under the summary (2-line headline + source line). */
 export const RELATED_ROW_H = 58;
@@ -29,8 +30,10 @@ export function RelatedList({ items, total, show, expanded, onToggle, seenAt }: 
   const s = styles(t);
   const rows = expanded ? items : items.slice(0, show);
   const hidden = items.length - rows.length;
-  const open = (url: string) => {
+  useReadVersion();
+  const open = (url: string, id: string) => {
     Haptics.selectionAsync().catch(() => {});
+    markRead(id);
     WebBrowser.openBrowserAsync(url, {
       controlsColor: BRAND.navy,
       toolbarColor: t.isDark ? '#0b1222' : '#ffffff',
@@ -49,22 +52,23 @@ export function RelatedList({ items, total, show, expanded, onToggle, seenAt }: 
         <Text style={s.headCount}>{total} {total === 1 ? 'update' : 'updates'}</Text>
       </View>
       {rows.map((r, i) => {
-        const isNew = seenAt !== undefined && r.publishedAt > seenAt;
+        const isRead = readAt(r.id) !== undefined;
+        const isNew = !isRead && seenAt !== undefined && r.publishedAt > seenAt;
         return (
           <Pressable
             key={r.id}
-            onPress={() => open(r.url)}
+            onPress={() => open(r.url, r.id)}
             style={({ pressed }) => [s.row, i < rows.length - 1 && s.rowLine, pressed && { opacity: 0.6 }]}
             accessibilityRole="link"
             accessibilityLabel={`${isNew ? 'New: ' : ''}${r.title}. ${r.source}. Opens the article.`}
           >
             <View style={[s.dot, isNew && s.dotNew]} />
             <View style={{ flex: 1 }}>
-              <Text style={s.title} numberOfLines={2}>
+              <Text style={[s.title, isRead && s.titleRead]} numberOfLines={2}>
                 {r.title}
                 {isNew ? <Text style={s.newTag}>  NEW</Text> : null}
               </Text>
-              <Text style={s.meta} numberOfLines={1}>{r.source} · <TimeAgo ms={r.publishedAt} /></Text>
+              <Text style={s.meta} numberOfLines={1}>{r.source} · <TimeAgo ms={r.publishedAt} />{isRead ? '  ·  ✓ Read' : ''}</Text>
             </View>
             <Ionicons name="open-outline" size={14} color={t.textMuted} style={{ marginTop: 2 }} />
           </Pressable>
@@ -91,6 +95,7 @@ const styles = (t: Theme) =>
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.border, marginTop: 6 },
     dotNew: { backgroundColor: BRAND.lime },
     title: { color: t.text, fontSize: 14, lineHeight: 19, fontWeight: '700' },
+    titleRead: { color: t.textMuted, fontWeight: '600' },
     newTag: { color: t.isDark ? BRAND.lime : '#3f6212', fontSize: 10.5, fontWeight: '800' },
     meta: { color: t.textMuted, fontSize: 11.5, marginTop: 2 },
     more: { height: RELATED_MORE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
