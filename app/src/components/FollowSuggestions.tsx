@@ -11,12 +11,12 @@ import { FollowButton } from './FollowButton';
 export function FollowSuggestions() {
   const t = useTheme();
   const openSearch = useOpenSearch();
-  const trending = useQuery({ queryKey: ['trending'], queryFn: ({ signal }) => fetchTrending(signal), staleTime: 5 * 60_000 });
+  const trending = useQuery({ queryKey: ['trending', 2], queryFn: ({ signal }) => fetchTrending(signal), staleTime: 5 * 60_000 });
   const accent = t.isDark ? BRAND.lime : BRAND.navy;
   const follows = useFollows();
   const following = follows.list.length > 0;
   // Companies in the news today that the person does not follow yet.
-  const picks = (trending.data ?? []).filter((c) => !follows.isFollowing(c.name)).slice(0, 3);
+  const picks = (trending.data?.companies ?? []).filter((c) => !follows.isFollowing(c.name)).slice(0, 3);
   return (
     <View style={[s.box, { backgroundColor: t.card, borderColor: t.border }]}>
       <Text style={[s.title, { color: t.text }]}>{following ? '⭐ More companies in the news' : '⭐ Follow companies you care about'}</Text>

@@ -1,5 +1,5 @@
 import { config } from './config';
-import type { FeedPage, RegionFilter, Story, TrendingCompany } from './types';
+import type { FeedPage, RegionFilter, Story, TrendingCompany, TrendingTopic } from './types';
 
 const API_URL = config.apiUrl;
 
@@ -49,10 +49,11 @@ export async function searchStories(opts: { q: string; before?: Cursor | null; s
   return (await res.json()) as FeedPage;
 }
 
-export async function fetchTrending(signal?: AbortSignal): Promise<TrendingCompany[]> {
+export async function fetchTrending(signal?: AbortSignal): Promise<{ companies: TrendingCompany[]; topics: TrendingTopic[] }> {
   const res = await get(`${API_URL}/v1/trending`, { signal, headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error(`Server error (${res.status})`);
-  return ((await res.json()) as { companies: TrendingCompany[] }).companies;
+  const body = (await res.json()) as { companies?: TrendingCompany[]; topics?: TrendingTopic[] };
+  return { companies: Array.isArray(body.companies) ? body.companies : [], topics: Array.isArray(body.topics) ? body.topics : [] };
 }
 
 export async function fetchStory(id: string): Promise<Story | null> {

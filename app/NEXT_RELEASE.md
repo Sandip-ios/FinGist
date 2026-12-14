@@ -8,6 +8,12 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
 - [ ] **Credit to publishers** list in More → About includes the new sources
       (Times of India, Hindustan Times, Indian Express, BBC, Bank of England).
 
+- [ ] **Story grouping (like Pulse)**: one card per news story, with "More on this story" listing other publishers'
+      headlines and later updates under the summary (up to 3; "Show more" opens the rest inside the card; small phones
+      get a "+N more updates" bar). "UPDATED" tag when a new development took over the card, "NEW" on headlines added
+      since you last saw it. Search shows "Trending now" topics.
+      Server part is live once deployed (1.0 users already get one card per story, without the list).
+
 - [ ] **Reliability fixes from the full test (Dec 2026)**:
       - network requests give up after 15 s, so a bad connection shows "Couldn't load news" + Try again instead of loading forever
       - a card photo that fails to load shows the category design (cards and search thumbnails) instead of an empty box
@@ -45,6 +51,8 @@ Play Console → Production → **Create new release** → upload the .aab → r
 
 ### "What's New" text (both stores)
 ```
+• One card per story: see every publisher's headline and the latest updates under the summary
+• Trending now: tap a hot topic to see all its news
 • Sharper app icon on Android
 • More news sources: Times of India, Hindustan Times, Indian Express, BBC and Bank of England
 • Smarter alerts: no repeats of the same news, market open and close updates with index moves

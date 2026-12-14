@@ -10,7 +10,7 @@ import { FollowButton } from './FollowButton';
 export function FollowingEmpty() {
   const t = useTheme();
   const openSearch = useOpenSearch();
-  const trending = useQuery({ queryKey: ['trending'], queryFn: ({ signal }) => fetchTrending(signal), staleTime: 5 * 60_000 });
+  const trending = useQuery({ queryKey: ['trending', 2], queryFn: ({ signal }) => fetchTrending(signal), staleTime: 5 * 60_000 });
   const accent = t.isDark ? BRAND.lime : BRAND.navy;
   return (
     <ScrollView contentContainerStyle={s.wrap}>
@@ -18,10 +18,10 @@ export function FollowingEmpty() {
       <Text style={[s.title, { color: t.text }]}>Follow your companies</Text>
       <Text style={[s.sub, { color: t.textMuted }]}>Their news appears here, and you get an alert when something happens to them.</Text>
 
-      {(trending.data?.length ?? 0) > 0 && (
+      {(trending.data?.companies.length ?? 0) > 0 && (
         <View style={[s.list, { backgroundColor: t.card, borderColor: t.border }]}>
           <Text style={[s.head, { color: t.textMuted }]}>🔥 In the news today</Text>
-          {trending.data!.slice(0, 8).map((c, i) => (
+          {trending.data!.companies.slice(0, 8).map((c, i) => (
             <View key={c.name} style={[s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
               <View style={{ flex: 1 }}>
                 <Text style={[s.name, { color: t.text }]} numberOfLines={1}>{c.name}</Text>

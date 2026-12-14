@@ -26,6 +26,22 @@ export interface Story {
   publishedAt: number;
   /** Representative photo (Unsplash/Pexels, free licence) with credit; null = coloured banner. */
   image?: StoryImage | null;
+  /** Group of reports of the same story; null/absent = none. */
+  group?: string | null;
+  /** Other headlines on this story (newest first), from other publishers or later updates. */
+  related?: RelatedItem[];
+  /** All related headlines (the list may be shorter). */
+  relatedCount?: number;
+  /** This card replaced an earlier one because of a new development. */
+  updated?: boolean;
+}
+
+export interface RelatedItem {
+  id: string;
+  title: string;
+  source: string;
+  url: string;
+  publishedAt: number;
 }
 
 export interface StoryImage {
@@ -44,6 +60,11 @@ export interface FeedPage {
 }
 
 export type RegionFilter = 'all' | 'india' | 'global';
+
+export interface TrendingTopic {
+  label: string;
+  count: number;
+}
 
 export interface TrendingCompany {
   name: string;

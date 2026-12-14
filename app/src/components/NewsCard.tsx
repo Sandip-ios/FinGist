@@ -4,11 +4,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import { memo, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import { useBookmarks } from '../lib/bookmarks';
 import { useOpenSearch } from '../lib/openSearch';
 import { useTour } from '../lib/tour';
 import { TimeAgo } from './TimeAgo';
+import { RELATED_HEAD_H, RELATED_MORE_H, RELATED_ROW_H, RelatedList } from './RelatedList';
+import { markSeen } from '../lib/seenStories';
 import { useShareStory } from '../lib/shareStory';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, RELEVANCE, SENTIMENT, sourceColor, useTheme, type Theme } from '../theme';
@@ -33,8 +35,34 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
   const sentiment = story.sentiment ? SENTIMENT[story.sentiment] : null;
   const relevance = story.relevance ? RELEVANCE[story.relevance] : null;
   const { height: screenH } = useWindowDimensions();
-  // Photo scales with the screen so the text still fits on small phones.
-  const photoH = Math.round(Math.min(250, Math.max(150, screenH * 0.27)));
+  const related = story.related ?? [];
+  const hasRelated = related.length > 0;
+  // Photo scales with the screen so the text still fits on small phones; a bit shorter when related headlines are listed.
+  const fullPhotoH = Math.round(Math.min(250, Math.max(150, screenH * 0.27)));
+  const photoH = hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH;
+
+  // "More on this story": show as many headlines (up to 3) as fit under the summary; the rest open inside the card.
+  const [expanded, setExpanded] = useState(false);
+  const [bodyH, setBodyH] = useState(0);
+  const [topH, setTopH] = useState(0);
+  const [seenAt, setSeenAt] = useState<number | undefined>(undefined);
+  useEffect(() => { setExpanded(false); }, [story.id]);
+  const groupKey = story.group ?? story.id;
+  useEffect(() => {
+    if (!hasRelated) return;
+    let live = true;
+    markSeen(groupKey).then((t0) => { if (live) setSeenAt(t0); }).catch(() => {});
+    return () => { live = false; };
+  }, [groupKey, hasRelated]);
+  // Space left under the headline, summary and labels (body top padding 14, list top margin/padding 21).
+  const room = bodyH && topH ? bodyH - 14 - topH - 21 : 0;
+  const fitRows = (withMore: boolean) => Math.floor((room - RELATED_HEAD_H - (withMore ? RELATED_MORE_H : 0)) / RELATED_ROW_H);
+  const wanted = Math.min(related.length, 3);
+  const showRows = !hasRelated || room <= 0 ? 0 : fitRows(wanted === related.length) >= wanted && wanted === related.length ? wanted : Math.max(0, Math.min(3, fitRows(true)));
+  // No headline fits under the summary (small phone, long summary): a slim bar above the buttons opens the list instead.
+  const listFits = hasRelated && showRows > 0;
+  const compactBar = hasRelated && !expanded && bodyH > 0 && topH > 0 && !listFits;
+  const total = Math.max(story.relatedCount ?? 0, related.length);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
 
   const openArticle = async () => {
@@ -71,8 +99,8 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
     <View style={[s.page, { backgroundColor: t.bg }]}>
       {sharing.hiddenImage}
       <View style={s.card} ref={anchor('card')} collapsable={false}>
-        {/* Photo (or category colours) with labels on top */}
-        <View style={[s.banner, { height: story.image ? photoH : 140 }]}>
+        {/* Photo (or category colours) with labels on top; hidden while the full list of updates is open */}
+        {!expanded && <View style={[s.banner, { height: story.image ? photoH : hasRelated ? 120 : 140 }]}>
           {story.image && !photoFailed ? (
             <>
               <Image
@@ -111,11 +139,22 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
             <Text style={s.source} numberOfLines={1}>{story.source}</Text>
             <Text style={s.dot}>•</Text>
             <Text style={s.time}><TimeAgo ms={story.publishedAt} /></Text>
+            {story.updated && hasRelated ? (
+              <View style={s.updated} accessibilityLabel="Updated with a new development">
+                <Text style={s.updatedText}>UPDATED</Text>
+              </View>
+            ) : null}
           </View>
-        </View>
+        </View>}
 
-        {/* Headline, summary and labels */}
-        <View style={s.body}>
+        {/* Headline, summary and labels; with the list of updates open, the card scrolls */}
+        <BodyFrame expanded={expanded} style={s.body} onLayout={(e: LayoutChangeEvent) => setBodyH(e.nativeEvent.layout.height)}>
+          <View onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
+          {expanded && (
+            <Text style={s.expandedMeta} numberOfLines={1}>
+              {story.source} · <TimeAgo ms={story.publishedAt} />{story.updated ? '  ·  UPDATED' : ''}
+            </Text>
+          )}
           <Text style={s.title} accessibilityRole="header" numberOfLines={5}>{story.title}</Text>
           {story.summary ? (
             <Text style={s.summary}>{story.summary}</Text>
@@ -153,7 +192,27 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
               </Pressable>
             ))}
           </View>
-        </View>
+          </View>
+          {hasRelated && (expanded || listFits) && (
+            <RelatedList items={related} total={total} show={showRows} expanded={expanded} onToggle={() => setExpanded((v) => !v)} seenAt={seenAt} />
+          )}
+        </BodyFrame>
+
+        {compactBar && (
+          <Pressable
+            onPress={() => { Haptics.selectionAsync().catch(() => {}); setExpanded(true); }}
+            style={({ pressed }) => [s.moreBar, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${total} more ${total === 1 ? 'update' : 'updates'} on this story`}
+          >
+            <Ionicons name="layers-outline" size={16} color={t.chipText} />
+            <Text style={s.moreBarText} numberOfLines={1}>
+              +{total} more {total === 1 ? 'update' : 'updates'}
+              <Text style={s.moreBarSources}>  ·  {[...new Set(related.map((r) => r.source))].slice(0, 3).join(', ')}</Text>
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={t.chipText} />
+          </Pressable>
+        )}
 
         {/* Actions */}
         <View style={s.footer}>
@@ -187,6 +246,16 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
 }
 
 export const NewsCard = memo(NewsCardImpl);
+
+/** The card body: a plain box normally, a scroll view while the full list of updates is open. */
+function BodyFrame({ expanded, style, onLayout, children }: { expanded: boolean; style: object; onLayout: (e: LayoutChangeEvent) => void; children: React.ReactNode }) {
+  if (!expanded) return <View style={style} onLayout={onLayout}>{children}</View>;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[style, { flex: undefined, paddingBottom: 12 }]} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+      {children}
+    </ScrollView>
+  );
+}
 
 const styles = (t: Theme) =>
   StyleSheet.create({
@@ -227,6 +296,12 @@ const styles = (t: Theme) =>
     ticker: { backgroundColor: t.chip },
     tickerText: { color: t.chipText, fontWeight: '800', fontSize: 12.5, flexShrink: 1 },
     tickerEx: { color: t.textMuted, fontSize: 10, fontWeight: '700' },
+    moreBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 6, paddingHorizontal: 12, height: 38, borderRadius: 12, backgroundColor: t.chip },
+    moreBarText: { flex: 1, color: t.chipText, fontSize: 13.5, fontWeight: '800' },
+    moreBarSources: { color: t.textMuted, fontWeight: '600', fontSize: 12.5 },
+    updated: { marginLeft: 'auto', backgroundColor: BRAND.lime, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 },
+    updatedText: { color: '#0b1530', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.3 },
+    expandedMeta: { color: t.textMuted, fontSize: 12.5, fontWeight: '700', marginBottom: 6 },
     footer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14 },
     readMore: { flex: 1, height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: BRAND.navy, borderRadius: 25 },
     readMoreText: { color: '#fff', fontWeight: '700', fontSize: 15.5 },

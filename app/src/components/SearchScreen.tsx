@@ -52,7 +52,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
     [typing, text, companies.data, recent.recent],
   );
 
-  const trending = useQuery({ queryKey: ['trending'], queryFn: ({ signal }) => fetchTrending(signal), enabled: visible, staleTime: 5 * 60_000 });
+  const trending = useQuery({ queryKey: ['trending', 2], queryFn: ({ signal }) => fetchTrending(signal), enabled: visible, staleTime: 5 * 60_000 });
 
   const results = useInfiniteQuery({
     queryKey: ['search', q],
@@ -99,7 +99,7 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
     const k = q.toLowerCase();
     const key = followKey(q);
     if (!key || TOPIC_TERMS.some((tt) => tt.toLowerCase() === k)) return null;
-    const known = [...(companies.data ?? []), ...(trending.data ?? []).map((c) => ({ label: c.name, symbol: c.symbol ?? null }))];
+    const known = [...(companies.data ?? []), ...(trending.data?.companies ?? []).map((c) => ({ label: c.name, symbol: c.symbol ?? null }))];
     const hit = known.find((c) => c.label.toLowerCase() === k || (c.symbol ?? '').toLowerCase() === k || followKey(c.label) === key);
     if (hit) return { name: hit.label, symbol: hit.symbol };
     const tally = new Map<string, { name: string; symbol: string | null; n: number }>();
@@ -210,6 +210,26 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
           />
         ) : (
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 22 }}>
+            {(trending.data?.topics.length ?? 0) > 0 && (
+              <View>
+                <Text style={st.sectionTitle}>🔥 Trending now</Text>
+                <View style={st.chips}>
+                  {trending.data!.topics.map((tp, i) => (
+                    <Pressable
+                      key={tp.label}
+                      onPress={() => runSearch(tp.label)}
+                      style={({ pressed }) => [st.topic, i < 2 && st.topicHot, pressed && { opacity: 0.7 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Search ${tp.label}, ${tp.count} stories`}
+                    >
+                      <Text style={[st.topicText, i < 2 && st.topicTextHot]} numberOfLines={1}>{tp.label}</Text>
+                      <Text style={[st.topicCount, i < 2 && st.topicCountHot]}>{tp.count}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+
             {recent.recent.length > 0 && (
               <View>
                 <View style={st.sectionHead}>
@@ -222,11 +242,11 @@ export function SearchScreen({ visible, onClose, onOpenTab, initialQuery }: { vi
               </View>
             )}
 
-            {(trending.data?.length ?? 0) > 0 && (
+            {(trending.data?.companies.length ?? 0) > 0 && (
               <View>
-                <Text style={st.sectionTitle}>🔥 Trending companies</Text>
+                <Text style={st.sectionTitle}>🏢 Trending companies</Text>
                 <View style={st.chips}>
-                  {trending.data!.map((c) => (
+                  {trending.data!.companies.map((c) => (
                     <Pressable key={c.name} onPress={() => runSearch(c.name)} style={({ pressed }) => [st.company, pressed && { opacity: 0.7 }]}>
                       <Text style={st.companyName} numberOfLines={1}>{c.name}</Text>
                       {c.symbol ? <Text style={st.companySym}>{c.symbol}</Text> : null}
@@ -331,6 +351,12 @@ const styles = (t: Theme) =>
     chipText: { color: t.text, fontWeight: '600', fontSize: 13.5 },
     company: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.chip, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, maxWidth: '100%' },
     companyName: { color: t.chipText, fontWeight: '700', fontSize: 13.5, flexShrink: 1 },
+    topic: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, maxWidth: '100%' },
+    topicHot: { backgroundColor: BRAND.navy, borderColor: BRAND.navy },
+    topicText: { color: t.text, fontWeight: '700', fontSize: 14, flexShrink: 1 },
+    topicTextHot: { color: '#fff' },
+    topicCount: { color: t.textMuted, fontWeight: '700', fontSize: 11.5 },
+    topicCountHot: { color: '#bfd3ff' },
     companySym: { color: t.textMuted, fontSize: 11, fontWeight: '700' },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     tile: { width: '31%', flexGrow: 1 },
