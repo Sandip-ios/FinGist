@@ -242,7 +242,7 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
         />
       )}
       {showContinue && (
-        <Pressable style={s.continuePill} onPress={goToPlace} accessibilityRole="button" accessibilityLabel="Continue where you left off">
+        <Pressable style={[s.continuePill, newCount > 0 && index > 0 && { top: 54 }]} onPress={goToPlace} accessibilityRole="button" accessibilityLabel="Continue where you left off">
           <Ionicons name="arrow-down" size={15} color={BRAND.navy} />
           <Text style={s.continueText}>Continue where you left off</Text>
           <Pressable onPress={() => setPlaceDone(true)} hitSlop={10} accessibilityLabel="Dismiss">
