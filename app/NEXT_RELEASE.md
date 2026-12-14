@@ -38,7 +38,7 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       - paging uses the server's new "time_id" position, so no story is skipped while scrolling
 
 ## To do before building 1.1
-- [ ] **Version numbers** in `app/app.json`:
+- [x] **Version numbers** in `app/app.json` (done: 1.1.0, iOS build 2):
       - `"version": "1.1.0"`
       - iOS build number: add `"buildNumber": "2"` under `ios` (Xcode builds don't count up by themselves; each upload needs a higher number)
       - Android: EAS counts the versionCode up automatically (it was 3 for 1.0)
