@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { fetchFeed, fetchFollowing } from '../lib/api';
 import { useFollows } from '../lib/follows';
+import { getReadingPlace, saveReadingPlace, type ReadingPlace } from '../lib/readingPlace';
 import { useTour } from '../lib/tour';
 import type { RegionFilter, Story } from '../lib/types';
 import { BRAND, useTheme } from '../theme';
@@ -46,6 +47,16 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     refetchInterval: 120_000,
   });
 
+  // "Continue where you left off": the card the reader was on last time in this feed (from the phone).
+  const feedKey = following ? 'following' : `${region}|${category ?? 'top'}`;
+  const [place, setPlace] = useState<ReadingPlace | null>(null);
+  const [placeDone, setPlaceDone] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getReadingPlace(feedKey).then((p) => { if (live) setPlace(p); }).catch(() => {});
+    return () => { live = false; };
+  }, [feedKey]);
+
   const items: Story[] = useMemo(() => {
     const seen = new Set<string>();
     const out: Story[] = [];
@@ -83,6 +94,32 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     if (category === null && h > 0 && items.length > 0) tour.startIfFirstTime();
   }, [category, h, items.length, tour]);
 
+  const placeIdx = place ? items.findIndex((x) => x.id === place.id) : -1;
+  // Many new stories since the break: load older pages (up to 4) until the reader's card is in the list.
+  useEffect(() => {
+    if (!place || placeDone || placeIdx >= 0 || items.length === 0 || items.length >= PAGE_SIZE * 4) return;
+    const oldest = items[items.length - 1]?.feedAt ?? items[items.length - 1]?.publishedAt ?? 0;
+    if (oldest > place.feedAt && query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
+  }, [place, placeDone, placeIdx, items, query]);
+  // Offered only when there is something to skip (2+ newer stories) and the reader has not reached it yet.
+  const showContinue = !placeDone && placeIdx >= 2 && index < placeIdx;
+
+  const remember = useCallback((s?: Story) => {
+    if (s) saveReadingPlace(feedKey, { id: s.id, feedAt: s.feedAt ?? s.publishedAt, at: Date.now() });
+  }, [feedKey]);
+
+  const goToPlace = useCallback(() => {
+    if (placeIdx < 0 || !h) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    // Newer stories above stay "new": the reader can still go back up to them.
+    if (items[0]) topSeenId.current = items[0].id;
+    list.current?.scrollToOffset({ offset: placeIdx * h, animated: false });
+    scrollY.setValue(placeIdx * h);
+    setIndex(placeIdx);
+    currentId.current = items[placeIdx]?.id ?? null;
+    setPlaceDone(true);
+  }, [placeIdx, h, items, scrollY]);
+
   const newCount = topSeenId.current ? Math.max(0, items.findIndex((s) => s.id === topSeenId.current)) : 0;
 
   const goTop = useCallback(() => {
@@ -104,6 +141,8 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
     if (!h) return;
     const i = Math.max(0, Math.min(items.length, Math.round(e.nativeEvent.contentOffset.y / h)));
     currentId.current = items[i]?.id ?? currentId.current;
+    remember(items[i]);
+    if (place && i >= placeIdx && placeIdx >= 0) setPlaceDone(true);
     // Back at the top: the newest story has now been seen.
     if (i === 0 && items[0]) topSeenId.current = items[0].id;
     if (i !== index) {
@@ -198,6 +237,15 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
           }
         />
       )}
+      {showContinue && (
+        <Pressable style={s.continuePill} onPress={goToPlace} accessibilityRole="button" accessibilityLabel="Continue where you left off">
+          <Ionicons name="arrow-down" size={15} color={BRAND.navy} />
+          <Text style={s.continueText}>Continue where you left off</Text>
+          <Pressable onPress={() => setPlaceDone(true)} hitSlop={10} accessibilityLabel="Dismiss">
+            <Ionicons name="close" size={15} color={BRAND.navy} />
+          </Pressable>
+        </Pressable>
+      )}
       {newCount > 0 && index > 0 && (
         <Pressable style={s.newPill} onPress={goTop}>
           <Ionicons name="arrow-up" size={14} color="#fff" />
@@ -222,4 +270,6 @@ const s = StyleSheet.create({
   offlineText: { fontSize: 12, fontWeight: '600' },
   newPill: { position: 'absolute', top: 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: BRAND.navy, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   newPillText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  continuePill: { position: 'absolute', top: 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: BRAND.lime, paddingLeft: 14, paddingRight: 12, paddingVertical: 9, borderRadius: 22, elevation: 5, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  continueText: { color: BRAND.navy, fontWeight: '800', fontSize: 13.5 },
 });

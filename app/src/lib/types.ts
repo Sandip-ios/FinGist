@@ -24,6 +24,8 @@ export interface Story {
   kind: 'news' | 'filing' | 'regulator';
   companies: Company[];
   publishedAt: number;
+  /** Position in the main feed (when the story became available); used for paging. */
+  feedAt?: number;
   /** Representative photo (Unsplash/Pexels, free licence) with credit; null = coloured banner. */
   image?: StoryImage | null;
   /** Group of reports of the same story; null/absent = none. */

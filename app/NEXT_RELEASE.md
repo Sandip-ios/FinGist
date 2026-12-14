@@ -14,6 +14,10 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       since you last saw it. Search shows "Trending now" topics.
       Server part is live once deployed (1.0 users already get one card per story, without the list).
 
+- [ ] **Continue where you left off**: after a break the feed still opens on the newest story, with a green
+      "Continue where you left off" pill that jumps to the card you were reading (per tab and region, kept for
+      18 hours; shown only when 2+ newer stories are above it; loads older pages if needed; ✕ to dismiss).
+
 - [ ] **Reliability fixes from the full test (Dec 2026)**:
       - network requests give up after 15 s, so a bad connection shows "Couldn't load news" + Try again instead of loading forever
       - a card photo that fails to load shows the category design (cards and search thumbnails) instead of an empty box
@@ -53,6 +57,7 @@ Play Console → Production → **Create new release** → upload the .aab → r
 ```
 • One card per story: see every publisher's headline and the latest updates under the summary
 • Trending now: tap a hot topic to see all its news
+• Continue where you left off after a break
 • Sharper app icon on Android
 • More news sources: Times of India, Hindustan Times, Indian Express, BBC and Bank of England
 • Smarter alerts: no repeats of the same news, market open and close updates with index moves
