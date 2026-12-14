@@ -10,7 +10,7 @@
     "backgroundColor": "#eef3fb",
     "ios": {
       "supportsTablet": false,
-      "buildNumber": "2",
+      "buildNumber": "3",
       "bundleIdentifier": "com.sandippatel.fingist",
       "config": {
         "usesNonExemptEncryption": false
