@@ -77,6 +77,7 @@ export function FeedScreen() {
   // Tour: with no companies followed yet, the "Follow your companies" tip points at Search.
   const searchRef = useCallback((n: Parameters<typeof searchTourRef>[0]) => { searchTourRef(n); if (!hasFollows) followTourRef(n); }, [searchTourRef, followTourRef, hasFollows]);
   const savedRef = useTourRef('saved');
+  const searchSavedRef = useTourRef('searchSaved');
   const menuRef = useTourRef('menu');
 
   // Tapping a news alert opens that story.
@@ -102,6 +103,7 @@ export function FeedScreen() {
           <Text style={[s.date, { color: t.textMuted }]}>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
         </View>
         <View style={s.headerIcons}>
+          <View ref={searchSavedRef} collapsable={false} style={s.headerIcons}>
           <Pressable ref={searchRef} onPress={() => setSearchOpen(true)} hitSlop={10} accessibilityLabel="Search news">
             <Ionicons name="search" size={24} color={t.text} />
           </Pressable>
@@ -113,6 +115,7 @@ export function FeedScreen() {
               </View>
             )}
           </Pressable>
+          </View>
           <Pressable ref={menuRef} onPress={() => setMoreOpen(true)} hitSlop={10} accessibilityLabel="More: alerts, share, feedback, terms, privacy">
             <Ionicons name="menu" size={27} color={t.text} />
           </Pressable>

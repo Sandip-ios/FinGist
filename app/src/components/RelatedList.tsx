@@ -22,10 +22,12 @@ interface Props {
   onToggle: () => void;
   /** Headlines published after this time are marked NEW (undefined: first time this story is seen). */
   seenAt?: number;
+  /** One-time "New" tip above the list; called when dismissed. */
+  tip?: () => void;
 }
 
 /** "More on this story": other publishers' headlines and later updates, newest first. Each opens that article. */
-export function RelatedList({ items, total, show, expanded, onToggle, seenAt }: Props) {
+export function RelatedList({ items, total, show, expanded, onToggle, seenAt, tip }: Props) {
   const t = useTheme();
   const s = styles(t);
   const rows = expanded ? items : items.slice(0, show);
@@ -47,6 +49,16 @@ export function RelatedList({ items, total, show, expanded, onToggle, seenAt }: 
 
   return (
     <View style={s.wrap}>
+      {tip && (
+        <View style={s.tip} accessibilityRole="text">
+          <Ionicons name="sparkles" size={15} color={BRAND.lime} />
+          <Text style={s.tipText}>New: other publishers' headlines and updates on this story. Tap one to open it.</Text>
+          <Pressable onPress={tip} hitSlop={10} accessibilityRole="button" accessibilityLabel="Got it">
+            <Text style={s.tipOk}>Got it</Text>
+          </Pressable>
+          <View style={s.tipArrow} />
+        </View>
+      )}
       <View style={s.head}>
         <Text style={s.headText}>MORE ON THIS STORY</Text>
         <Text style={s.headCount}>{total} {total === 1 ? 'update' : 'updates'}</Text>
@@ -86,6 +98,10 @@ export function RelatedList({ items, total, show, expanded, onToggle, seenAt }: 
 
 const styles = (t: Theme) =>
   StyleSheet.create({
+    tip: { position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: BRAND.navy, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, zIndex: 2, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+    tipText: { flex: 1, color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '600' },
+    tipOk: { color: BRAND.lime, fontSize: 13.5, fontWeight: '800' },
+    tipArrow: { position: 'absolute', bottom: -6, left: 24, width: 12, height: 12, backgroundColor: BRAND.navy, transform: [{ rotate: '45deg' }] },
     wrap: { marginTop: 12, borderTopWidth: 1, borderTopColor: t.border, borderStyle: 'dashed', paddingTop: 8 },
     head: { height: RELATED_HEAD_H - 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     headText: { color: t.textMuted, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 },

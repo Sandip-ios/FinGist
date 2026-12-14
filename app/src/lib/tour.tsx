@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { HostInstance } from 'react-native';
+import { markTipSeen } from './oneTimeTips';
 
 type View = HostInstance;
 
 const KEY = 'fingist.tourDone.v1';
 
-export type TourTargetId = 'tabs' | 'following' | 'region' | 'card' | 'readMore' | 'actions' | 'search' | 'saved' | 'menu';
+export type TourTargetId = 'tabs' | 'following' | 'region' | 'card' | 'readMore' | 'actions' | 'cardActions' | 'search' | 'saved' | 'searchSaved' | 'menu';
 
 export interface TourStep {
   target: TourTargetId;
@@ -19,14 +20,12 @@ export interface TourStep {
 
 export const TOUR_STEPS: TourStep[] = [
   { target: 'tabs', title: 'Pick a topic', text: 'Tap a category, or swipe the news left and right to move between Top stories, Markets, Stocks, Earnings and more.', pad: 4, radius: 12 },
-  { target: 'following', title: '⭐ Follow your companies', text: 'Search for a company like Tata Motors or IDFC First Bank and tap ☆ Follow. Its news gets its own ⭐ Following tab, and you get an alert when something happens to it.', pad: 4, radius: 12 },
   { target: 'region', title: 'India, Global or both', text: 'Choose which markets you want to follow. You can change it any time.', pad: 6, radius: 20 },
-  { target: 'card', title: 'One story, one card', text: 'Read the headline and a 60-word summary. Swipe up for the next story; on the first card, pull down to refresh.', pad: 0, radius: 26 },
-  { target: 'readMore', title: 'Want the full story?', text: 'Open the original article from the publisher.', pad: 6, radius: 30 },
-  { target: 'actions', title: 'Save or share', text: 'Bookmark stories to read later, or share them with friends.', pad: 6, radius: 30 },
-  { target: 'search', title: 'Search & discover', text: 'Find news about any company or topic, and see what is trending today.', pad: 8, radius: 22 },
-  { target: 'saved', title: 'Your saved stories', text: 'Everything you bookmark is kept here, on your phone.', pad: 8, radius: 22 },
-  { target: 'menu', title: 'Notifications and more', text: 'Choose your alerts: morning market mood, market open, evening wrap and breaking news. Manage the companies you follow, share FinGist and more.', pad: 8, radius: 22 },
+  { target: 'card', title: 'One story, one card', text: 'Read the headline and a 60-word summary. When several publishers report the same news, their headlines are listed under More on this story. Swipe up for the next story; on the first card, pull down to refresh.', pad: 0, radius: 26 },
+  { target: 'cardActions', title: 'Read, save or share', text: 'Open the full article from the publisher, bookmark it for later, or share it with friends.', pad: 6, radius: 30 },
+  { target: 'following', title: '⭐ Follow your companies', text: 'Search for a company like Tata Motors or IDFC First Bank and tap ☆ Follow. Its news gets its own ⭐ Following tab, and you get an alert when something happens to it.', pad: 4, radius: 12 },
+  { target: 'searchSaved', title: 'Search & saved', text: "Find news on any company or topic, see what's trending, and open your saved stories.", pad: 8, radius: 22 },
+  { target: 'menu', title: 'Notifications and more', text: 'Pick your alerts (morning mood, market open, evening wrap, breaking news) and manage the companies you follow.', pad: 8, radius: 22 },
 ];
 
 interface Tour {
@@ -61,7 +60,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const register = useCallback((id: TourTargetId, ref: View | null) => { if (ref) refs.current.set(id, ref); }, []);
   const target = useCallback((id: TourTargetId) => refs.current.get(id) ?? null, []);
   const start = useCallback(() => { setStep(0); setActive(true); }, []);
-  const finish = useCallback(() => { setActive(false); AsyncStorage.setItem(KEY, '1').catch(() => {}); }, []);
+  // The tour already covers "More on this story", so the one-time grouping tip is not needed after it.
+  const finish = useCallback(() => { setActive(false); markTipSeen('grouping'); AsyncStorage.setItem(KEY, '1').catch(() => {}); }, []);
   const next = useCallback(() => setStep((s) => { if (s + 1 >= TOUR_STEPS.length) { finish(); return s; } return s + 1; }), [finish]);
   const startIfFirstTime = useCallback(() => {
     if (checked.current) return;

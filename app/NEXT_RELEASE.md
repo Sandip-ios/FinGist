@@ -20,7 +20,12 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
 
 - [ ] **Read status**: a story counts as read after 3 seconds on its card or when its article is opened (also
       headlines under "More on this story" and saved stories). Read cards show "✓ Read" on the photo; read items in
-      the related list, Search and Saved are greyed with "✓ Read". Kept on the phone for 7 days.
+      the related list, Search and Saved are greyed with "✓ Read". Kept on the phone for 7 days. The tag shows when
+      you come back to a card you read (not while you are still reading it).
+
+- [ ] **App tour, 7 steps**: topics, India/Global, the card (now mentions "More on this story"), Read/save/share
+      buttons, Following, Search & saved, menu. People who already did the tour see a one-time tip on their first
+      grouped card instead ("New: other publishers' headlines…", Got it).
 
 - [ ] **Rating request**: Apple's/Google's own rating popup, only for people who used the app on 5+ different days
       and read 15+ stories, right after finishing a story; at most 3 times, 4+ months apart (the stores limit it too).

@@ -186,9 +186,10 @@ export function CategoryFeed({ region, category }: { region: RegionFilter; categ
           ref={list as unknown as React.Ref<FlatList<Story>>}
           data={items}
           keyExtractor={(s: Story) => s.id}
+          extraData={index}
           renderItem={({ item, index: i }: { item: Story; index: number }) => (
             <StackedCard index={i} height={h} scrollY={scrollY} last={i === items.length - 1}>
-              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} />
+              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} active={i === index} />
             </StackedCard>
           )}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}

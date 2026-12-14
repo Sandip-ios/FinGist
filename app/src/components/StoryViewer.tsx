@@ -39,9 +39,9 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
             <Animated.FlatList
               data={stories}
               keyExtractor={(x: Story) => x.id}
-              renderItem={({ item, index }: { item: Story; index: number }) => (
-                <StackedCard index={index} height={h} scrollY={scrollY} last={index === stories.length - 1}>
-                  <NewsCard story={item} />
+              renderItem={({ item, index: i }: { item: Story; index: number }) => (
+                <StackedCard index={i} height={h} scrollY={scrollY} last={i === stories.length - 1}>
+                  <NewsCard story={item} active={i === Math.min(index, stories.length - 1)} />
                 </StackedCard>
               )}
               getItemLayout={(_: unknown, i: number) => ({ length: h, offset: h * i, index: i })}
@@ -58,6 +58,7 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
               removeClippedSubviews={false}
               CellRendererComponent={StackedCell}
               windowSize={5}
+              extraData={index}
             />
           )}
         </View>

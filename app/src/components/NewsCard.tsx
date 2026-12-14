@@ -11,7 +11,8 @@ import { useTour } from '../lib/tour';
 import { TimeAgo } from './TimeAgo';
 import { RELATED_HEAD_H, RELATED_MORE_H, RELATED_ROW_H, RelatedList } from './RelatedList';
 import { markSeen } from '../lib/seenStories';
-import { markRead, useReadBefore } from '../lib/readStories';
+import { markRead, useReadAt } from '../lib/readStories';
+import { useSeenWhenHidden, useTipUnseen, markTipSeen } from '../lib/oneTimeTips';
 import { useShareStory } from '../lib/shareStory';
 import type { Story } from '../lib/types';
 import { BRAND, categoryMeta, RELEVANCE, SENTIMENT, sourceColor, useTheme, type Theme } from '../theme';
@@ -22,11 +23,13 @@ interface Props {
   showCategory?: boolean;
   /** The first card of Top stories is used by the first-launch tour. */
   tourAnchor?: boolean;
+  /** This card is the one on screen (lists pass it; a single card is always active). */
+  active?: boolean;
 }
 
-function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props) {
+function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active = true }: Props) {
   const tour = useTour();
-  const anchor = (id: 'card' | 'readMore' | 'actions') => (tourAnchor ? (r: HostInstance | null) => tour.register(id, r) : undefined);
+  const anchor = (id: 'card' | 'readMore' | 'actions' | 'cardActions') => (tourAnchor ? (r: HostInstance | null) => tour.register(id, r) : undefined);
   const t = useTheme();
   const s = styles(t);
   const bookmarks = useBookmarks();
@@ -86,9 +89,18 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
     setStackH((prev) => (Math.abs(prev - h) > 1 ? h : prev));
   };
   const total = Math.max(story.relatedCount ?? 0, related.length);
+  // One-time tip on the first grouped card someone sees (mainly for people who did the tour before grouping existed).
+  const tipUnseen = useTipUnseen('grouping');
+  const showTip = tipUnseen && active && !tour.active && hasRelated && listFits && !expanded;
+  useSeenWhenHidden('grouping', showTip);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
 
-  const wasRead = useReadBefore(story.id);
+  // "✓ Read" for stories read on an earlier visit to this card. While the card is on screen, reading it now does not
+  // change it; swipe away and come back (or reopen the app) and it shows.
+  const readTime = useReadAt(story.id);
+  const [visitStart, setVisitStart] = useState(() => Date.now());
+  useEffect(() => { if (active) setVisitStart(Date.now()); }, [active]);
+  const wasRead = readTime !== undefined && (!active || readTime < visitStart);
   const openArticle = async () => {
     Haptics.selectionAsync().catch(() => {});
     markRead(story.id);
@@ -225,7 +237,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
           </View>
           </View>
           {hasRelated && (expanded || listFits) && (
-            <RelatedList items={related} total={total} show={showRows} expanded={expanded} onToggle={() => setExpanded((v) => !v)} seenAt={seenAt} />
+            <RelatedList items={related} total={total} show={showRows} expanded={expanded} onToggle={() => setExpanded((v) => !v)} seenAt={seenAt} tip={showTip ? () => markTipSeen('grouping') : undefined} />
           )}
         </BodyFrame>
 
@@ -246,7 +258,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
         )}
 
         {/* Actions */}
-        <View style={s.footer}>
+        <View style={s.footer} ref={anchor('cardActions')} collapsable={false}>
           <Pressable ref={anchor('readMore')} onPress={openArticle} style={({ pressed }) => [s.readMore, pressed && { transform: [{ scale: 0.98 }], opacity: 0.92 }]} accessibilityRole="link" accessibilityLabel={`Read full story at ${story.source}`}>
             <Text style={s.readMoreText} numberOfLines={1}>Read full story</Text>
             <Ionicons name="arrow-forward" size={18} color="#fff" />
