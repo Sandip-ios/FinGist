@@ -154,6 +154,11 @@ FinGist is a market news reader. No login is needed.
 
 How it works: our server reads public RSS feeds from news publishers and regulators (Economic Times, Times of India, Mint, Hindustan Times, Indian Express, BusinessLine, CNBC-TV18, MarketWatch, BBC, RBI, SEBI, US Federal Reserve, Bank of England). Each card shows the publisher's headline, a short summary created automatically from the headline and the feed's own description, the publisher's name, and a "Read full story" button that opens the original article. Full articles are never copied. Card photos are representative images from Unsplash/Pexels with photographer credit.
 
+New in 1.1:
+- When several publishers report the same news, the card lists their headlines under "More on this story". Each headline shows its publisher's name and opens that publisher's original article. Busy stories (for example a large company's results) usually show this on the first few cards.
+- Read stories are marked "Read", and a "Continue where you left off" button appears after a break.
+- The rating request uses Apple's standard review prompt (SKStoreReviewController) only after regular use. It offers no reward.
+
 Notifications: the app asks for permission on first launch. Alerts are news only (no marketing): morning market mood, market open, evening wrap, major news and news about companies the user follows. All can be turned off in More → Notifications.
 
 To try "Follow": tap the search icon, type "Infosys" and tap Follow. A Following tab appears.
