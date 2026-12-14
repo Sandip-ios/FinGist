@@ -10,14 +10,15 @@ import { collect } from './monitor/collect';
 import { maybeEmail } from './monitor/alert';
 import { storyPage, type SharedStory } from './share/page';
 import { IMAGE_TOPICS } from './data/imageTopics';
-import { dedupeList, titleTokens } from './ingest/dedupe';
+import { splitNearCopies, titleTokens } from './ingest/dedupe';
+import { pickCandidates } from './group/candidates';
 import { collectSource } from './pipeline';
 import {
-  existingIds, getPhotoCache, getSourceState, getStory, searchStories, trendingCompanies, getSourceStates, recentTopics, releaseLease, savePhotos, saveSourceState, topicsToRefresh, insertStories, leasePending, markFailed, queryFeed, recentTitles, saveEnrichment,
+  existingIds, getPhotoCache, getSourceState, getStory, searchStories, trendingCompanies, getSourceStates, recentTopics, releaseLease, savePhotos, saveSourceState, topicsToRefresh, insertStories, leasePending, markFailed, queryFeed, saveEnrichment,
 } from './store/db';
 import { CATEGORIES } from './types';
 import type { Photo } from './enrich/photos';
-import { buildSuggestions, companyStories, cursorOf, getKv, parseCursor, pruneOld, setKv } from './store/db';
+import { attachRelated, buildSuggestions, companyStories, cursorOf, getKv, insertRelated, joinGroup, parseCursor, pruneOld, recentHeads, recentTitleRefs, setKv, trendingTopics } from './store/db';
 import { GLOBAL_SYMBOLS, NSE_SYMBOLS } from './data/tickers';
 
 export interface Env {
@@ -201,12 +202,12 @@ async function route(req: Request, env: Env): Promise<Response> {
       const category = url.searchParams.get('category');
       const before = parseCursor(url.searchParams.get('before'));
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
-      const items = await queryFeed(env.DB, {
+      const items = await attachRelated(env.DB, await queryFeed(env.DB, {
         region: region === 'india' || region === 'global' ? region : undefined,
         category: category && (CATEGORIES as readonly string[]).includes(category) ? category : undefined,
         before,
         limit,
-      }, await photosFor(env));
+      }, await photosFor(env)));
       const last = items[items.length - 1];
       return json(
         { items, nextBefore: items.length === limit && last ? cursorOf(last.feedAt as number, last.id as string) : null },
@@ -233,7 +234,7 @@ async function route(req: Request, env: Env): Promise<Response> {
       const names = (url.searchParams.get('names') ?? '').split('|').map((n) => n.trim()).filter(Boolean).slice(0, MAX_FOLLOWS);
       const before = parseCursor(url.searchParams.get('before'));
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 30, 1), 50);
-      const items = await companyStories(env.DB, names, { before, limit }, await photosFor(env));
+      const items = await attachRelated(env.DB, await companyStories(env.DB, names, { before, limit }, await photosFor(env)));
       const last = items[items.length - 1];
       return json({ items, nextBefore: items.length === limit && last ? cursorOf(last.publishedAt as number, last.id as string) : null }, 200, { 'cache-control': 'public, max-age=30' });
     });
@@ -257,7 +258,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     const id = path.slice('/v1/story/'.length);
     if (!/^[a-f0-9]{32}$/.test(id)) return json({ error: 'not found' }, 404);
     return cached(`story/${id}`, 300, async () => {
-      const story = await getStory(env.DB, id, await photosFor(env));
+      const found = await getStory(env.DB, id, await photosFor(env));
+      const story = found ? (await attachRelated(env.DB, [found]))[0] : null;
       return story ? json(story, 200, { 'cache-control': 'public, max-age=300' }) : json({ error: 'not found' }, 404);
     });
   }
@@ -307,8 +309,9 @@ async function route(req: Request, env: Env): Promise<Response> {
 
   if (path === '/v1/trending' && req.method === 'GET') {
     return cached('trending', 300, async () => {
-      const companies = await trendingCompanies(env.DB, Date.now() - 24 * 3_600_000);
-      return json({ companies }, 200, { 'cache-control': 'public, max-age=300' });
+      const since = Date.now() - 24 * 3_600_000;
+      const [companies, topics] = await Promise.all([trendingCompanies(env.DB, since), trendingTopics(env.DB, since).catch(() => [])]);
+      return json({ companies, topics }, 200, { 'cache-control': 'public, max-age=300' });
     });
   }
 
@@ -370,9 +373,11 @@ async function ingestOne(env: Env, sourceId: string) {
     const fresh = r.stories.filter((s) => !known.has(s.id));
     if (fresh.length) {
       // Only now read recent titles (keeps D1 reads low when nothing is new).
-      const titles = await recentTitles(env.DB, now - 24 * 3_600_000);
-      const { kept } = dedupeList(fresh, (s) => s.title, titles.map(titleTokens));
+      const titles = await recentTitleRefs(env.DB, now - 24 * 3_600_000);
+      // A near-copy of a story we already have is not summarized again: it is listed under that story's card.
+      const { kept, copies } = splitNearCopies(fresh, (s) => s.title, titles.map((t) => ({ tokens: titleTokens(t.title), ref: t.grp })), (s) => s.id);
       await insertStories(env.DB, kept);
+      await insertRelated(env.DB, copies.map((c) => ({ story: c.item, group: c.of })));
       inserted = kept.length;
     }
   }
@@ -391,13 +396,15 @@ async function enrichOnce(env: Env) {
   const attempts = new Map(leased.map((l) => [l.story.id, l.attempts]));
   try {
     const stories = leased.map((l) => l.story);
+    // Recent cards these stories may belong to (shown to the AI in the same call, so grouping costs no extra request).
+    const earlier = pickCandidates(stories, await recentHeads(env.DB, now - 36 * 3_600_000).catch(() => []));
     let out;
     try {
-      out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }, stories);
+      out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }, stories, earlier);
     } catch (e) {
       // Main model overloaded: try the fallback model once before giving up for this tick.
       if (!(e instanceof TransientError) || !env.GEMINI_FALLBACK_MODEL) throw e;
-      out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_FALLBACK_MODEL }, stories);
+      out = await enrichBatch({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_FALLBACK_MODEL }, stories, earlier);
     }
     await saveSourceState(env.DB, '__gemini', now, { ok: true }).catch(() => {});
     let ok = 0;
@@ -405,6 +412,12 @@ async function enrichOnce(env: Env) {
     for (const o of out) {
       if (o.enrichment) {
         await saveEnrichment(env.DB, o.story.id, o.enrichment, now);
+        if (o.match) {
+          const e = o.enrichment;
+          // Takes over the card only with a real new development and a card-worthy summary.
+          const lead = o.match.newDevelopment && !!e.summary && e.marketRelevant && e.relevance !== 'low';
+          await joinGroup(env.DB, o.story.id, o.match.group, lead).catch((err) => console.error('group', (err as Error).message));
+        }
         ok++;
         if (o.enrichment.alertLevel === 'major' && o.enrichment.marketRelevant) major++;
       }

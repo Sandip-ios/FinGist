@@ -34,9 +34,17 @@ For EACH story you receive (headline + short feed description), return:
   Pick what the story is about (e.g. gold price -> gold, RBI policy -> central_bank, Infosys results -> technology_it,
   Nifty/Sensex move -> stock_exchange_india, US stocks -> wall_street).
 
+- same_story_as: some stories come with "earlier" stories already in the app (ref + headline). If this story reports the SAME
+  news story as one of them (the same incident, decision, deal or results of the same company or body, or the same day's market
+  session), give that earlier story's ref. Otherwise, or when there are no earlier stories, give "".
+  A different event about the same company is NOT the same story (e.g. IndiGo flight cancellations vs IndiGo quarterly results).
+- new_development: only when same_story_as is set. true if this story adds a real new development to that story: a new decision,
+  official statement or action, a materially changed number (e.g. cancellations rise from 130 to 300), the first market reaction,
+  or the story being resolved. false if it only repeats, rephrases or adds minor detail. When in doubt, false.
+
 Return a JSON array with one object per input story, in any order, each carrying the story's "id".`;
 
-export function buildUserPrompt(stories: Story[]): string {
+export function buildUserPrompt(stories: Story[], earlier: Map<string, { ref: string; title: string }[]> = new Map()): string {
   const payload = stories.map((s) => ({
     id: s.id,
     source: s.sourceName,
@@ -45,6 +53,7 @@ export function buildUserPrompt(stories: Story[]): string {
     published: new Date(s.publishedAt).toISOString(),
     headline: s.title,
     description: s.snippet || '(none)',
+    ...(earlier.get(s.id)?.length ? { earlier: earlier.get(s.id)!.map((c) => ({ ref: c.ref, headline: c.title })) } : {}),
   }));
   return `Stories:\n${JSON.stringify(payload, null, 1)}`;
 }
@@ -65,6 +74,8 @@ export const RESPONSE_SCHEMA = {
       market_relevant: { type: 'BOOLEAN' },
       region_impact: { type: 'STRING', enum: [...REGION_IMPACT] },
       image_topic: { type: 'STRING', enum: [...IMAGE_TOPIC_IDS] },
+      same_story_as: { type: 'STRING' },
+      new_development: { type: 'BOOLEAN' },
       companies: {
         type: 'ARRAY',
         items: {

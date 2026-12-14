@@ -69,6 +69,97 @@ export async function recentTitles(db: D1Database, since: number): Promise<strin
   return results.map((r) => r.title);
 }
 
+/** Recent headlines with their story id and group, for spotting near-copies of stories we already have. */
+export async function recentTitleRefs(db: D1Database, since: number): Promise<{ id: string; title: string; grp: string }[]> {
+  const { results } = await db
+    .prepare('SELECT id, title, COALESCE(group_id, id) AS grp FROM stories WHERE published_at > ?1 ORDER BY published_at DESC LIMIT 800')
+    .bind(since)
+    .all<{ id: string; title: string; grp: string }>();
+  return results;
+}
+
+/** Cards shown in the app recently (one per group): what a new story could be grouped with. */
+export async function recentHeads(db: D1Database, since: number, limit = 400): Promise<{ id: string; group: string; title: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, COALESCE(group_id, id) AS grp, title FROM stories
+       WHERE status = 'ready' AND published_at > ?1 AND head = 1 AND summary IS NOT NULL
+       ORDER BY published_at DESC LIMIT ?2`,
+    )
+    .bind(since, limit)
+    .all<{ id: string; grp: string; title: string }>();
+  return results.map((r) => ({ id: r.id, group: r.grp, title: r.title }));
+}
+
+/** Near-copy headlines: stored only to be listed under their group's card (no AI summary). */
+export async function insertRelated(db: D1Database, copies: { story: Story; group: string }[]): Promise<void> {
+  if (!copies.length) return;
+  const stmt = db.prepare(
+    `INSERT OR IGNORE INTO stories (id, source_id, source_name, url, title, snippet, region, kind, published_at, fetched_at, status, group_id, head)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'related', ?11, 0)`,
+  );
+  const groups = [...new Set(copies.map((c) => c.group))];
+  await db.batch([
+    ...copies.map(({ story: s, group }) => stmt.bind(s.id, s.sourceId, s.sourceName, s.url, s.title, s.snippet, s.region, s.kind, s.publishedAt, s.fetchedAt, group)),
+    ...groups.map((g) => markGroupRoot(db, g)),
+  ]);
+}
+
+/** The first story of a group carries its own id as group id, so one indexed lookup finds the whole group. */
+function markGroupRoot(db: D1Database, group: string) {
+  return db.prepare('UPDATE stories SET group_id = id WHERE id = ?1 AND group_id IS NULL').bind(group);
+}
+
+/**
+ * Puts a freshly summarized story into the group the AI matched. With a real new development (and a card-worthy
+ * summary) it becomes the group's card, marked "Updated"; otherwise it is listed under the current card.
+ */
+export async function joinGroup(db: D1Database, id: string, group: string, lead: boolean): Promise<void> {
+  if (id === group) return;
+  const stmts = [
+    markGroupRoot(db, group),
+    // Near-copies already listed under this story move with it.
+    db.prepare('UPDATE stories SET group_id = ?1, head = 0 WHERE group_id = ?2 AND id != ?2').bind(group, id),
+  ];
+  if (lead) {
+    stmts.push(db.prepare('UPDATE stories SET head = 0 WHERE group_id = ?1 AND head = 1 AND id != ?2').bind(group, id));
+    stmts.push(db.prepare('UPDATE stories SET group_id = ?1, head = 1, is_update = 1 WHERE id = ?2').bind(group, id));
+  } else {
+    stmts.push(db.prepare('UPDATE stories SET group_id = ?1, head = 0 WHERE id = ?2').bind(group, id));
+  }
+  await db.batch(stmts);
+}
+
+export interface RelatedItem { id: string; title: string; source: string; url: string; publishedAt: number }
+/** Most headlines listed under one card. */
+export const RELATED_MAX = 10;
+
+/** Adds the other headlines of each card's group (newest first) to the cards. One indexed query per page. */
+export async function attachRelated<T extends { id: unknown; group?: unknown }>(db: D1Database, cards: T[]): Promise<(T & { related: RelatedItem[]; relatedCount: number })[]> {
+  const groups = [...new Set(cards.map((c) => c.group).filter((g): g is string => typeof g === 'string' && !!g))];
+  const byGroup = new Map<string, RelatedItem[]>();
+  for (let i = 0; i < groups.length; i += 90) {
+    const chunk = groups.slice(i, i + 90);
+    const { results } = await db
+      .prepare(
+        `SELECT id, group_id, title, source_name, url, published_at FROM stories
+         WHERE group_id IS NOT NULL AND group_id IN (${chunk.map(() => '?').join(',')}) AND status IN ('ready', 'related')
+         ORDER BY published_at DESC LIMIT 2000`,
+      )
+      .bind(...chunk)
+      .all<{ id: string; group_id: string; title: string; source_name: string; url: string; published_at: number }>();
+    for (const r of results) {
+      const list = byGroup.get(r.group_id) ?? [];
+      list.push({ id: r.id, title: r.title, source: r.source_name, url: r.url, publishedAt: r.published_at });
+      byGroup.set(r.group_id, list);
+    }
+  }
+  return cards.map((c) => {
+    const all = (byGroup.get(c.group as string) ?? []).filter((r) => r.id !== c.id);
+    return { ...c, related: all.slice(0, RELATED_MAX), relatedCount: all.length };
+  });
+}
+
 export async function insertStories(db: D1Database, stories: Story[]): Promise<void> {
   if (!stories.length) return;
   const stmt = db.prepare(
@@ -168,7 +259,7 @@ export interface FeedQuery {
 
 export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<string, Photo[]>) {
   // Only complete cards: AI summary written and checked. New stories appear a few minutes after publication.
-  const where = [`status = 'ready'`, `summary IS NOT NULL`, `COALESCE(relevance, 'medium') != 'low'`];
+  const where = [`status = 'ready'`, `summary IS NOT NULL`, `COALESCE(relevance, 'medium') != 'low'`, `head = 1`];
   const binds: (string | number)[] = [];
   if (q.before) where.push(cursorSql('feed_at', 'id', q.before, binds));
   if (q.region) { binds.push(q.region); where.push(regionSql(`?${binds.length}`)); }
@@ -176,7 +267,7 @@ export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<strin
   binds.push(q.limit);
   const { results } = await db
     .prepare(
-      `SELECT id, source_name, url, title, summary, category, sentiment, relevance, region, region_impact, kind, companies, published_at, feed_at, status, image_topic
+      `SELECT id, source_name, url, title, summary, category, sentiment, relevance, region, region_impact, kind, companies, published_at, feed_at, status, image_topic, group_id, is_update
        FROM stories WHERE ${where.join(' AND ')} ORDER BY feed_at DESC, id DESC LIMIT ?${binds.length}`,
     )
     .bind(...binds)
@@ -184,7 +275,7 @@ export async function queryFeed(db: D1Database, q: FeedQuery, photos?: Map<strin
   return results.map((r) => toCard(r, photos));
 }
 
-const CARD_COLUMNS = 's.id, s.source_name, s.url, s.title, s.summary, s.category, s.sentiment, s.relevance, s.region, s.region_impact, s.kind, s.companies, s.published_at, s.status, s.image_topic';
+const CARD_COLUMNS = 's.id, s.source_name, s.url, s.title, s.summary, s.category, s.sentiment, s.relevance, s.region, s.region_impact, s.kind, s.companies, s.published_at, s.status, s.image_topic, s.group_id, s.is_update';
 
 function toCard(r: Record<string, unknown>, photos?: Map<string, Photo[]>) {
   return {
@@ -204,6 +295,10 @@ function toCard(r: Record<string, unknown>, photos?: Map<string, Photo[]>) {
     /** Position in the main feed (when the story became available); used for paging. */
     feedAt: (r.feed_at as number | null | undefined) ?? r.published_at,
     image: photos ? imageFor(photos, r.id as string, r.image_topic as string | null, r.category as string | null) : null,
+    /** Group of reports of the same story (null: none yet). Internal: used to look up the related headlines. */
+    group: (r.group_id as string | null | undefined) ?? null,
+    /** This card replaced an earlier one of its group because it reported a new development. */
+    updated: r.is_update === 1,
   };
 }
 
@@ -403,7 +498,7 @@ export async function companyStories(db: D1Database, names: string[], opts: { be
   const fts = companiesFtsQuery(names);
   if (!fts) return [];
   const binds: (string | number)[] = [fts];
-  let where = `stories_fts MATCH ?1 AND s.status = 'ready' AND s.summary IS NOT NULL`;
+  let where = `stories_fts MATCH ?1 AND s.status = 'ready' AND s.summary IS NOT NULL AND s.head = 1`;
   if (opts.before) where += ` AND ${cursorSql('s.published_at', 's.id', opts.before, binds)}`;
   binds.push(opts.limit);
   const { results } = await db
@@ -431,4 +526,59 @@ export async function recentAlerts(db: D1Database, since: number, limit: number)
     if (!have || r.notified_at > have.notified_at) byId.set(r.id, r);
   }
   return [...byId.values()].sort((a, b) => b.notified_at - a.notified_at).slice(0, limit);
+}
+
+/** Words that are in many headlines but say nothing about the topic. */
+const TOPIC_NOISE = new Set(
+  ('a an the and or of in on at to for from by with as is are was were be been its it this that these those after before over under amid vs via into ' +
+    'up down out about than will may can could would should has have had says said say new news today live updates update check here what why how ' +
+    'know all top latest key big report reports per cent percent stock stocks share shares market markets sensex nifty index india indian global ' +
+    'world us company companies firm business economy price prices rate rates crore lakh rs billion million bn mn trade trading investor investors ' +
+    'sector year years week month day days quarter rise rises fall falls gain gains jump jumps drop drops surge surges slip slips high low record ' +
+    'amid ahead government govt plan plans deal deals set sees see likely more most first last next now get gets your you you’re our their his her ' +
+    'not no only just still also one two three four five six seven eight nine ten per amid via vs ltd limited share’s q1 q2 q3 q4 fy25 fy26 fy27 ' +
+    'highlights expected major time back best buy sell target analysts analyst says watch where when who which while between against during').split(' '),
+);
+
+/**
+ * Topics in the news right now: words found in the most separate stories (a group counts once) over the period,
+ * e.g. "IndiGo", "Gold", "OYO". Spelled the way headlines most often write them.
+ */
+export async function trendingTopics(db: D1Database, since: number, limit = 10): Promise<{ label: string; count: number }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT title, COALESCE(group_id, id) AS grp FROM stories
+       WHERE published_at > ?1 AND status IN ('ready', 'related') ORDER BY published_at DESC LIMIT 1500`,
+    )
+    .bind(since)
+    .all<{ title: string; grp: string }>();
+  const groups = new Map<string, Set<string>>();
+  const spellings = new Map<string, Map<string, number>>();
+  for (const r of results) {
+    for (const raw of r.title.split(/[\s,:;|()"“”‘?!]+/)) {
+      const w = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '').replace(/[’']s$/i, '');
+      if (!/^[A-Za-z][A-Za-z&.-]*$/.test(w)) continue;
+      const key = w.toLowerCase();
+      if (TOPIC_NOISE.has(key) || (key.length < 3 && w !== w.toUpperCase())) continue;
+      if (key.length < 2) continue;
+      (groups.get(key) ?? groups.set(key, new Set()).get(key)!).add(r.grp);
+      const sp = spellings.get(key) ?? spellings.set(key, new Map()).get(key)!;
+      sp.set(w, (sp.get(w) ?? 0) + 1);
+    }
+  }
+  const label = (key: string) => {
+    const sp = [...(spellings.get(key) ?? new Map<string, number>()).entries()];
+    // Prefer how names are written (IndiGo, OYO) over ALL CAPS headline styling.
+    sp.sort((a, b) => b[1] - a[1]);
+    const mixed = sp.find(([w]) => w !== w.toUpperCase() && w !== w.toLowerCase());
+    const best = mixed ?? sp[0];
+    const w = best?.[0] ?? key;
+    return w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+  };
+  return [...groups.entries()]
+    .map(([key, g]) => ({ key, count: g.size }))
+    .filter((t) => t.count >= 3)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((t) => ({ label: label(t.key), count: t.count }));
 }

@@ -57,3 +57,35 @@ export function dedupeList<T>(items: T[], titleOf: (t: T) => string, existing: S
   }
   return { kept, dropped };
 }
+
+/** The first existing title this one nearly copies, or undefined. */
+export function nearDuplicateOf<R>(tokens: Set<string>, existing: { tokens: Set<string>; ref: R }[], threshold = DUPLICATE_THRESHOLD): R | undefined {
+  if (tokens.size < 3) return undefined;
+  for (const e of existing) if (jaccard(tokens, e.tokens) >= threshold) return e.ref;
+  return undefined;
+}
+
+/**
+ * Splits new items into stories to summarize and near-copies of a story we already have (or of an earlier
+ * item in this list). Near-copies are kept, not dropped, so they can be listed under that story's card.
+ */
+export function splitNearCopies<T, R>(
+  items: T[],
+  titleOf: (t: T) => string,
+  existing: { tokens: Set<string>; ref: R }[],
+  refOf: (t: T) => R,
+): { kept: T[]; copies: { item: T; of: R }[] } {
+  const seen = [...existing];
+  const kept: T[] = [];
+  const copies: { item: T; of: R }[] = [];
+  for (const it of items) {
+    const tokens = titleTokens(titleOf(it));
+    const of = nearDuplicateOf(tokens, seen);
+    if (of !== undefined) copies.push({ item: it, of });
+    else {
+      kept.push(it);
+      seen.push({ tokens, ref: refOf(it) });
+    }
+  }
+  return { kept, copies };
+}
