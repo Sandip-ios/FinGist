@@ -42,7 +42,7 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       - `"version": "1.1.0"`
       - iOS build number: add `"buildNumber": "2"` under `ios` (Xcode builds don't count up by themselves; each upload needs a higher number)
       - Android: EAS counts the versionCode up automatically (it was 3 for 1.0)
-- [ ] **Store IDs**: put the App Store ID in `app/app.json` → `extra.iosAppStoreId`, so **Rate** and **Share** open the
+- [x] **Store IDs** (done: 6839642335): put the App Store ID in `app/app.json` → `extra.iosAppStoreId`, so **Rate** and **Share** open the
       real App Store page (find it in App Store Connect → App Information → Apple ID).
 - [ ] **Website**: if your own domain is live, update `websiteUrl`, `privacyUrl`, `termsUrl` in `app/app.json`,
       and the Privacy / Support URLs in App Store Connect and Play Console.
