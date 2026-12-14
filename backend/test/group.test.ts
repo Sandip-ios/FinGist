@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readMatch } from '../src/enrich/enrich';
 import { buildUserPrompt } from '../src/enrich/prompt';
 import { pickCandidates } from '../src/group/candidates';
-import { splitNearCopies, titleTokens } from '../src/ingest/dedupe';
+import { numberKey, splitNearCopies, titleTokens } from '../src/ingest/dedupe';
 import { attachRelated, getStory, insertRelated, insertStories, joinGroup, queryFeed, recentHeads, saveEnrichment, trendingTopics } from '../src/store/db';
 import type { Enrichment, Story } from '../src/types';
 import { testD1 } from './helpers/d1';
@@ -31,6 +31,22 @@ describe('near-copies are kept for the list, not dropped', () => {
     const { kept, copies } = splitNearCopies([a, b, c], (s) => s.title, existing, (s) => s.id);
     expect(kept.map((s) => s.id)).toEqual([b.id]);
     expect(copies.map((x) => [x.item.id, x.of])).toEqual([[a.id, 'g1'], [c.id, b.id]]);
+  });
+});
+
+describe('daily notices are not copies', () => {
+  it('a new date or figure in the same words is new information', () => {
+    const t1 = 'Money Market Operations as on December 12, 2026';
+    const t2 = 'Money Market Operations as on December 13, 2026';
+    const t3 = 'Gold rates today: 24K gold at ₹7,850 in Delhi';
+    const existing = [{ tokens: titleTokens(t1), ref: 'g1', nums: numberKey(t1) }, { tokens: titleTokens(t3), ref: 'g3', nums: numberKey(t3) }];
+    const a = story(t2);
+    const b = story('Gold rates today: 24K gold at ₹7,910 in Delhi');
+    const c = story('Money Market Operations as on December 12, 2026');
+    const { kept, copies } = splitNearCopies([a, b, c], (s) => s.title, existing, (s) => s.id);
+    expect(kept.map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(copies.map((x) => x.of)).toEqual(['g1']);
+    expect(numberKey('Sensex falls 300 pts; Nifty near 25,850')).toBe('25850|300');
   });
 });
 

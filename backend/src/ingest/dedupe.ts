@@ -58,10 +58,22 @@ export function dedupeList<T>(items: T[], titleOf: (t: T) => string, existing: S
   return { kept, dropped };
 }
 
-/** The first existing title this one nearly copies, or undefined. */
-export function nearDuplicateOf<R>(tokens: Set<string>, existing: { tokens: Set<string>; ref: R }[], threshold = DUPLICATE_THRESHOLD): R | undefined {
+/**
+ * Numbers in a headline, including single digits ("December 9", "Q3", "1.27%"), as a comparable key.
+ * Daily notices and live blogs repeat the same words with a new date or figure ("Money Market Operations as on
+ * December 13"): those are new information, not copies.
+ */
+export function numberKey(title: string): string {
+  return [...new Set(title.match(/\d+(?:[.,]\d+)*/g)?.map((n) => n.replace(/,/g, '')) ?? [])].sort().join('|');
+}
+
+/** The first existing title this one nearly copies (same words AND same numbers), or undefined. */
+export function nearDuplicateOf<R>(tokens: Set<string>, existing: { tokens: Set<string>; ref: R; nums?: string }[], threshold = DUPLICATE_THRESHOLD, nums?: string): R | undefined {
   if (tokens.size < 3) return undefined;
-  for (const e of existing) if (jaccard(tokens, e.tokens) >= threshold) return e.ref;
+  for (const e of existing) {
+    if (nums !== undefined && e.nums !== undefined && nums !== e.nums) continue;
+    if (jaccard(tokens, e.tokens) >= threshold) return e.ref;
+  }
   return undefined;
 }
 
@@ -72,19 +84,21 @@ export function nearDuplicateOf<R>(tokens: Set<string>, existing: { tokens: Set<
 export function splitNearCopies<T, R>(
   items: T[],
   titleOf: (t: T) => string,
-  existing: { tokens: Set<string>; ref: R }[],
+  existing: { tokens: Set<string>; ref: R; nums?: string }[],
   refOf: (t: T) => R,
 ): { kept: T[]; copies: { item: T; of: R }[] } {
   const seen = [...existing];
   const kept: T[] = [];
   const copies: { item: T; of: R }[] = [];
   for (const it of items) {
-    const tokens = titleTokens(titleOf(it));
-    const of = nearDuplicateOf(tokens, seen);
+    const title = titleOf(it);
+    const tokens = titleTokens(title);
+    const nums = numberKey(title);
+    const of = nearDuplicateOf(tokens, seen, DUPLICATE_THRESHOLD, nums);
     if (of !== undefined) copies.push({ item: it, of });
     else {
       kept.push(it);
-      seen.push({ tokens, ref: refOf(it) });
+      seen.push({ tokens, ref: refOf(it), nums });
     }
   }
   return { kept, copies };

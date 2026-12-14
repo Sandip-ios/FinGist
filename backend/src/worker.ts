@@ -10,7 +10,7 @@ import { collect } from './monitor/collect';
 import { maybeEmail } from './monitor/alert';
 import { storyPage, type SharedStory } from './share/page';
 import { IMAGE_TOPICS } from './data/imageTopics';
-import { splitNearCopies, titleTokens } from './ingest/dedupe';
+import { numberKey, splitNearCopies, titleTokens } from './ingest/dedupe';
 import { pickCandidates } from './group/candidates';
 import { collectSource } from './pipeline';
 import {
@@ -375,7 +375,7 @@ async function ingestOne(env: Env, sourceId: string) {
       // Only now read recent titles (keeps D1 reads low when nothing is new).
       const titles = await recentTitleRefs(env.DB, now - 24 * 3_600_000);
       // A near-copy of a story we already have is not summarized again: it is listed under that story's card.
-      const { kept, copies } = splitNearCopies(fresh, (s) => s.title, titles.map((t) => ({ tokens: titleTokens(t.title), ref: t.grp })), (s) => s.id);
+      const { kept, copies } = splitNearCopies(fresh, (s) => s.title, titles.map((t) => ({ tokens: titleTokens(t.title), ref: t.grp, nums: numberKey(t.title) })), (s) => s.id);
       await insertStories(env.DB, kept);
       await insertRelated(env.DB, copies.map((c) => ({ story: c.item, group: c.of })));
       inserted = kept.length;
