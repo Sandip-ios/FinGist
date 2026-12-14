@@ -39,11 +39,12 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
   const hasRelated = related.length > 0;
   // Photo scales with the screen so the text still fits on small phones; a bit shorter when related headlines are listed.
   const fullPhotoH = Math.round(Math.min(250, Math.max(150, screenH * 0.27)));
-  const photoH = hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH;
+  const basePhotoH = story.image ? (hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH) : hasRelated ? 120 : 140;
 
   // "More on this story": show as many headlines (up to 3) as fit under the summary; the rest open inside the card.
   const [expanded, setExpanded] = useState(false);
-  const [bodyH, setBodyH] = useState(0);
+  // Height of photo + body together (does not change when the photo is resized), and of headline + summary + labels.
+  const [stackH, setStackH] = useState(0);
   const [topH, setTopH] = useState(0);
   const [seenAt, setSeenAt] = useState<number | undefined>(undefined);
   useEffect(() => { setExpanded(false); }, [story.id]);
@@ -54,14 +55,35 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
     markSeen(groupKey).then((t0) => { if (live) setSeenAt(t0); }).catch(() => {});
     return () => { live = false; };
   }, [groupKey, hasRelated]);
-  // Space left under the headline, summary and labels (body top padding 14, list top margin/padding 21).
-  const room = bodyH && topH ? bodyH - 14 - topH - 21 : 0;
-  const fitRows = (withMore: boolean) => Math.floor((room - RELATED_HEAD_H - (withMore ? RELATED_MORE_H : 0)) / RELATED_ROW_H);
+  const measured = stackH > 0 && topH > 0;
+  // Space left under the headline, summary and labels for a given photo height (body top padding 14, list top 21).
+  const roomFor = (ph: number) => stackH - ph - 14 - topH - 21;
   const wanted = Math.min(related.length, 3);
-  const showRows = !hasRelated || room <= 0 ? 0 : fitRows(wanted === related.length) >= wanted && wanted === related.length ? wanted : Math.max(0, Math.min(3, fitRows(true)));
-  // No headline fits under the summary (small phone, long summary): a slim bar above the buttons opens the list instead.
+  const rowsFor = (ph: number) => {
+    if (!hasRelated || !measured) return 0;
+    const fit = (withMore: boolean) => Math.floor((roomFor(ph) - RELATED_HEAD_H - (withMore ? RELATED_MORE_H : 0)) / RELATED_ROW_H);
+    if (wanted === related.length && fit(false) >= wanted) return wanted;
+    return Math.max(0, Math.min(3, fit(true)));
+  };
+  // Every grouped card shows the list: if not even one headline fits, the photo gets shorter (down to MIN_PHOTO_H).
+  let photoH = basePhotoH;
+  if (hasRelated && measured && rowsFor(photoH) === 0) {
+    const need = RELATED_HEAD_H + RELATED_ROW_H + (related.length > 1 ? RELATED_MORE_H : 0);
+    photoH = Math.max(MIN_PHOTO_H, Math.min(basePhotoH, basePhotoH - (need - roomFor(basePhotoH))));
+  }
+  const showRows = rowsFor(photoH);
   const listFits = hasRelated && showRows > 0;
-  const compactBar = hasRelated && !expanded && bodyH > 0 && topH > 0 && !listFits;
+  // Last resort (very long story on a small phone): a slim bar above the buttons opens the list instead.
+  const compactBar = hasRelated && !expanded && measured && !listFits;
+  const bannerH = expanded ? 0 : photoH;
+  const layoutRef = useRef({ bannerH, compactBar });
+  layoutRef.current = { bannerH, compactBar };
+  const onBodyLayout = (e: LayoutChangeEvent) => {
+    if (expanded) return;
+    const { bannerH: b, compactBar: bar } = layoutRef.current;
+    const h = Math.round(e.nativeEvent.layout.height + b + (bar ? COMPACT_BAR_H : 0));
+    setStackH((prev) => (Math.abs(prev - h) > 1 ? h : prev));
+  };
   const total = Math.max(story.relatedCount ?? 0, related.length);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
 
@@ -100,7 +122,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
       {sharing.hiddenImage}
       <View style={s.card} ref={anchor('card')} collapsable={false}>
         {/* Photo (or category colours) with labels on top; hidden while the full list of updates is open */}
-        {!expanded && <View style={[s.banner, { height: story.image ? photoH : hasRelated ? 120 : 140 }]}>
+        {!expanded && <View style={[s.banner, { height: photoH }]}>
           {story.image && !photoFailed ? (
             <>
               <Image
@@ -148,7 +170,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
         </View>}
 
         {/* Headline, summary and labels; with the list of updates open, the card scrolls */}
-        <BodyFrame expanded={expanded} style={s.body} onLayout={(e: LayoutChangeEvent) => setBodyH(e.nativeEvent.layout.height)}>
+        <BodyFrame expanded={expanded} style={s.body} onLayout={onBodyLayout}>
           <View onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
           {expanded && (
             <Text style={s.expandedMeta} numberOfLines={1}>
@@ -247,6 +269,11 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false }: Props)
 
 export const NewsCard = memo(NewsCardImpl);
 
+/** Shortest photo on a card with related headlines (still shows the source and time). */
+const MIN_PHOTO_H = 96;
+/** The slim "+N more updates" bar with its top margin. */
+const COMPACT_BAR_H = 44;
+
 /** The card body: a plain box normally, a scroll view while the full list of updates is open. */
 function BodyFrame({ expanded, style, onLayout, children }: { expanded: boolean; style: object; onLayout: (e: LayoutChangeEvent) => void; children: React.ReactNode }) {
   if (!expanded) return <View style={style} onLayout={onLayout}>{children}</View>;
@@ -296,7 +323,7 @@ const styles = (t: Theme) =>
     ticker: { backgroundColor: t.chip },
     tickerText: { color: t.chipText, fontWeight: '800', fontSize: 12.5, flexShrink: 1 },
     tickerEx: { color: t.textMuted, fontSize: 10, fontWeight: '700' },
-    moreBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 6, paddingHorizontal: 12, height: 38, borderRadius: 12, backgroundColor: t.chip },
+    moreBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 6, paddingHorizontal: 12, height: COMPACT_BAR_H - 6, borderRadius: 12, backgroundColor: t.chip },
     moreBarText: { flex: 1, color: t.chipText, fontSize: 13.5, fontWeight: '800' },
     moreBarSources: { color: t.textMuted, fontWeight: '600', fontSize: 12.5 },
     updated: { marginLeft: 'auto', backgroundColor: BRAND.lime, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 },
