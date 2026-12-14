@@ -4,6 +4,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookmarks } from '../lib/bookmarks';
 import { OpenSearchContext } from '../lib/openSearch';
+import { noteActiveDay } from '../lib/ratePrompt';
 import { useTour, useTourRef } from '../lib/tour';
 import type { RegionFilter } from '../lib/types';
 import { BRAND, useTheme } from '../theme';
@@ -52,7 +53,9 @@ export function FeedScreen() {
   const [resumeKey, setResumeKey] = useState(0);
   const backgroundAt = useRef<number | null>(null);
   useEffect(() => {
+    void noteActiveDay();
     const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void noteActiveDay();
       if (state === 'background') backgroundAt.current = Date.now();
       if (state === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > 60_000) setResumeKey((k) => k + 1);
       if (state === 'active') backgroundAt.current = null;

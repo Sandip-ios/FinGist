@@ -100,9 +100,12 @@ Questions or feedback: sandypatel8889@gmail.com
 ```
 
 ### Keywords (max 100, comma separated, no spaces)
+From version 1.1 (98 characters), adds "short", "summary" and "quick" so searches like "market short news",
+"share market summary" and "quick market news" match fully:
 ```
-finance,economy,ipo,earnings,invest,investing,equity,money,alerts,brief,headlines,daily,india,global
+short,summary,quick,finance,economy,ipo,earnings,invest,equity,money,alerts,headlines,india,global
 ```
+Version 1.0 used: `finance,economy,ipo,earnings,invest,investing,equity,money,alerts,brief,headlines,daily,india,global`
 
 ### URLs
 | Field | Value |
@@ -193,12 +196,15 @@ so App Store Connect will not ask any questions.
 ## 11. Search (ASO) notes
 
 - On the App Store only the **name, subtitle and keywords** are searched (and your in-app purchase names).
-  Together they cover: fingist, stock, market, news, share, business, finance, economy, ipo, earnings,
-  invest, investing, equity, money, alerts, brief, headlines, daily, india, global. Apple also combines
+  Together they cover (from 1.1): fingist, stock, market, news, share, business, short, summary, quick, finance,
+  economy, ipo, earnings, invest, equity, money, alerts, headlines, india, global. Apple also combines
   words across these fields, so "share market news", "business news app", "stock market alerts" and
   "india stock news" all match.
 - A word is never repeated across these fields, because a repeat adds nothing.
 - The description is not used by App Store search, but Google indexes it for web search, so it uses
   plain phrases people type: "stock market news", "share market", "business news", "market alerts".
+- Ranking for broad terms ("market news") depends mostly on downloads, ratings and app age, not only on matching.
+  New apps start low and climb over weeks; installs that come from a search raise the app for that term.
+  The app asks for a rating with the system popup (from 1.1) once someone has used it on 5+ days and read 15+ stories.
 - After launch, change the keywords every few weeks based on App Store Connect → Analytics → Sources
   (search terms are shown there), without a new build: keywords change with a new version, promotional text any time.

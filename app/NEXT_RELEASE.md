@@ -22,6 +22,10 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
       headlines under "More on this story" and saved stories). Read cards show "✓ Read" on the photo; read items in
       the related list, Search and Saved are greyed with "✓ Read". Kept on the phone for 7 days.
 
+- [ ] **Rating request**: Apple's/Google's own rating popup, only for people who used the app on 5+ different days
+      and read 15+ stories, right after finishing a story; at most 3 times, 4+ months apart (the stores limit it too).
+      Uses expo-store-review, already in the app (no new native module).
+
 - [ ] **Reliability fixes from the full test (Dec 2026)**:
       - network requests give up after 15 s, so a bad connection shows "Couldn't load news" + Try again instead of loading forever
       - a card photo that fails to load shows the category design (cards and search thumbnails) instead of an empty box
@@ -42,6 +46,10 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
 - [ ] **Edge-to-edge warning** (Play Console suggestion): update Expo SDK / React Native to the latest patch versions.
 - [ ] Optional: **publisher name** ("FinGist is published by …") on Contact, Privacy and Terms pages.
 - [ ] Optional: **local time zones for alerts** before opening the app to more countries (NRI markets).
+
+- [ ] **App Store keywords** (App Store Connect → the 1.1 version → Keywords), see STORE_LISTING.md:
+      `short,summary,quick,finance,economy,ipo,earnings,invest,equity,money,alerts,headlines,india,global`
+      Play Store has no keywords field: its short description and full description already use these words.
 
 ## Build and upload
 iOS (Xcode):

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { storyReadForRating } from './ratePrompt';
 import { parseObject } from './safeJson';
 
 /**
@@ -45,6 +46,7 @@ export function markRead(id: string, now = Date.now()): void {
   read[id] = now;
   emit();
   save();
+  void storyReadForRating(now);
 }
 
 export function readAt(id: string): number | undefined {
