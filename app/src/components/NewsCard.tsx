@@ -38,7 +38,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   const cat = categoryMeta(story.category);
   const sentiment = story.sentiment ? SENTIMENT[story.sentiment] : null;
   const relevance = story.relevance ? RELEVANCE[story.relevance] : null;
-  const { height: screenH } = useWindowDimensions();
+  const { height: screenH, width: screenW } = useWindowDimensions();
   const related = story.related ?? [];
   const hasRelated = related.length > 0;
   // Photo scales with the screen so the text still fits on small phones; a bit shorter when related headlines are listed.
@@ -175,16 +175,20 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
             </View>
             <Text style={s.source} numberOfLines={1}>{story.source}</Text>
             <Text style={s.dot}>•</Text>
-            <Text style={s.time}><TimeAgo ms={story.publishedAt} /></Text>
-            {wasRead ? (
-              <View style={[s.readTag, !(story.updated && hasRelated) && { marginLeft: 'auto' }]} accessibilityLabel="You have read this story">
-                <Ionicons name="checkmark-done" size={13} color="#fff" />
-                <Text style={s.readTagText}>Read</Text>
-              </View>
-            ) : null}
-            {story.updated && hasRelated ? (
-              <View style={[s.updated, wasRead && { marginLeft: 6 }]} accessibilityLabel="Updated with a new development">
-                <Text style={s.updatedText}>UPDATED</Text>
+            <Text style={s.time} numberOfLines={1}><TimeAgo ms={story.publishedAt} /></Text>
+            {wasRead || (story.updated && hasRelated) ? (
+              <View style={s.bannerTags}>
+                {wasRead ? (
+                  <View style={s.readTag} accessibilityLabel="You have read this story">
+                    <Ionicons name="checkmark-done" size={13} color="#fff" />
+                    {story.updated && hasRelated && screenW < 360 ? null : <Text style={s.readTagText}>Read</Text>}
+                  </View>
+                ) : null}
+                {story.updated && hasRelated ? (
+                  <View style={s.updated} accessibilityLabel="Updated with a new development">
+                    <Text style={s.updatedText}>UPDATED</Text>
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -331,7 +335,7 @@ const styles = (t: Theme) =>
     avatarText: { color: '#fff', fontWeight: '800', fontSize: 11 },
     source: { color: '#fff', fontSize: 14, fontWeight: '700', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 4 },
     dot: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
-    time: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '500' },
+    time: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '500' , flexShrink: 0},
     body: { flex: 1, paddingHorizontal: 18, paddingTop: 14, overflow: 'hidden' },
     title: { color: t.text, fontSize: 20.5, lineHeight: 27, fontWeight: '800', letterSpacing: -0.3 },
     summary: { color: t.textBody, fontSize: 16, lineHeight: 25, marginTop: 10, letterSpacing: 0.05 },
@@ -347,10 +351,12 @@ const styles = (t: Theme) =>
     moreBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 6, paddingHorizontal: 12, height: COMPACT_BAR_H - 6, borderRadius: 12, backgroundColor: t.chip },
     moreBarText: { flex: 1, color: t.chipText, fontSize: 13.5, fontWeight: '800' },
     moreBarSources: { color: t.textMuted, fontWeight: '600', fontSize: 12.5 },
-    readTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(15,23,42,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
-    readTagText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-    updated: { marginLeft: 'auto', backgroundColor: BRAND.lime, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 },
-    updatedText: { color: '#0b1530', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.3 },
+    // "Read" and "UPDATED" sit together at the right edge of the photo, same height, side by side.
+    bannerTags: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 8, flexShrink: 0 },
+    readTag: { height: 22, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(15,23,42,0.55)', paddingHorizontal: 8, borderRadius: 11, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
+    readTagText: { color: '#fff', fontSize: 11, fontWeight: '800', includeFontPadding: false },
+    updated: { height: 22, justifyContent: 'center', backgroundColor: BRAND.lime, paddingHorizontal: 8, borderRadius: 11 },
+    updatedText: { color: '#0b1530', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.3, includeFontPadding: false },
     expandedMeta: { color: t.textMuted, fontSize: 12.5, fontWeight: '700', marginBottom: 6 },
     footer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14 },
     readMore: { flex: 1, height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: BRAND.navy, borderRadius: 25 },
