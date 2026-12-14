@@ -1,4 +1,15 @@
-# FinGist version 1.1: release checklist
+# FinGist: next release checklist
+
+## Waiting for 1.2 (not in the 1.1 build)
+- [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
+      newest story and check for new news, instead of swiping all the way up.
+- [ ] Version: set `"version": "1.2.0"` in `app/app.json` (iOS build number is already 3; raise it for every new upload).
+- [ ] Optional: alert times in Settings → Notifications shown in the phone's local time for people outside India.
+
+## Server-only, after 1.1 is live (no app release needed)
+- [ ] Quiet hours and scheduled alerts in each phone's local time zone (1.1 sends the time zone).
+
+# Version 1.1 (uploaded as iOS build 2, Dec 2026)
 
 Version 1.0 is live on the stores. This file collects everything waiting for the next app release.
 Server changes (news, alerts, sources) go live with `npm run deploy` and do **not** need an app release.
@@ -17,9 +28,6 @@ Server changes (news, alerts, sources) go live with `npm run deploy` and do **no
 - [ ] **Continue where you left off**: after a break the feed still opens on the newest story, with a green
       "Continue where you left off" pill that jumps to the card you were reading (per tab and region, kept for
       18 hours; shown only when 2+ newer stories are above it; loads older pages if needed; ✕ to dismiss).
-
-- [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
-      newest story and check for new news, instead of swiping all the way up.
 
 - [ ] **Read status**: a story counts as read after 3 seconds on its card or when its article is opened (also
       headlines under "More on this story" and saved stories). Read cards show "✓ Read" on the photo; read items in
