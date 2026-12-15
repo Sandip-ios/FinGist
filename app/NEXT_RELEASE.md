@@ -3,7 +3,14 @@
 ## Waiting for 1.2 (not in the 1.1 build)
 - [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
       newest story and check for new news, instead of swiping all the way up.
-- [ ] Version: set `"version": "1.2.0"` in `app/app.json` (iOS build number is already 3; raise it for every new upload).
+- [ ] **Update card**: when a newer version is in the store, a small card at the bottom says so ("Update" opens the
+      store page; ✕ hides it until the next version). In an emergency the server can also require an update.
+- [ ] **What's new sheet**: shown once after updating (not on a fresh install). Text in `app/src/lib/whatsNew.ts`,
+      one entry per version.
+- [x] Version: `"version": "1.2.0"` in `app/app.json` (iOS build number 3; raise it for every new upload).
+- [ ] **After each store release is live**: set `APP_IOS_LATEST` / `APP_ANDROID_LATEST` in `backend/wrangler.toml`
+      to the new version and run `npm run deploy`. Never raise it before the version is live in that store, or the
+      card points people to an update they can't get yet. `*_MINIMUM` is for emergencies only.
 - [ ] Optional: alert times in Settings → Notifications shown in the phone's local time for people outside India.
 
 ## Server-only, after 1.1 is live (no app release needed)

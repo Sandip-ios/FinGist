@@ -99,3 +99,12 @@ export async function fetchFollowing(opts: { names: string[]; before?: Cursor | 
   if (!res.ok) throw new Error(`Server error (${res.status})`);
   return (await res.json()) as FeedPage;
 }
+
+export interface StoreVersion { latest: string | null; minimum: string | null }
+
+/** Latest and minimum app versions per store (for the "update available" card). */
+export async function fetchAppVersion(): Promise<{ ios: StoreVersion; android: StoreVersion }> {
+  const res = await get(`${API_URL}/v1/app-version`);
+  if (!res.ok) throw new Error(`Server error (${res.status})`);
+  return res.json();
+}

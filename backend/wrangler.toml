@@ -32,6 +32,12 @@ GEMINI_FALLBACK_MODEL = "gemini-2.5-flash"
 MAX_AGE_HOURS = "48"
 ENRICH_BATCH_SIZE = "8"
 ENRICH_BATCHES_PER_TICK = "3"
+# App versions for the in-app "update available" card (app 1.2+). After a store release is live, set *_LATEST to it
+# and run `npm run deploy`. Raise *_MINIMUM only in an emergency: older versions then must update to keep using the app.
+APP_IOS_LATEST = "1.1.0"
+APP_IOS_MINIMUM = "1.0.0"
+APP_ANDROID_LATEST = "1.1.0"
+APP_ANDROID_MINIMUM = "1.0.0"
 
 # Secrets (set with `npx wrangler secret put NAME`, never commit them):
 #   GEMINI_API_KEY  - Google AI Studio key

@@ -9,7 +9,7 @@ import { useAlerts } from '../lib/alerts';
 import { useFollows } from '../lib/follows';
 import { Pager, type PagerHandle } from './Pager';
 import { clearAppCache } from '../lib/cache';
-import { config } from '../lib/config';
+import { config, storeUrl } from '../lib/config';
 import type { RegionFilter } from '../lib/types';
 import { BRAND, useTheme, useThemeMode, type Theme, type ThemeMode } from '../theme';
 
@@ -83,12 +83,6 @@ function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: b
 }
 
 const SOURCES = 'Economic Times, Times of India, Mint, Hindustan Times, Indian Express, BusinessLine, CNBC-TV18, MarketWatch, BBC, Reserve Bank of India, SEBI, US Federal Reserve, Bank of England';
-
-function storeUrl(): string {
-  if (Platform.OS === 'ios' && config.iosAppStoreId) return `https://apps.apple.com/app/id${config.iosAppStoreId}`;
-  if (Platform.OS === 'android') return `https://play.google.com/store/apps/details?id=${config.androidPackage}`;
-  return config.websiteUrl;
-}
 
 /** Settings and info: alerts, share/rate/feedback, legal pages, about. */
 export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible: boolean; onClose: () => void; onShowTour: () => void; onDismiss?: () => void }) {

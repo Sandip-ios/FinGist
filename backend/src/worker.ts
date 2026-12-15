@@ -50,7 +50,14 @@ export interface Env {
   MAX_AGE_HOURS: string;
   ENRICH_BATCH_SIZE: string;
   ENRICH_BATCHES_PER_TICK: string;
+  APP_IOS_LATEST?: string;
+  APP_IOS_MINIMUM?: string;
+  APP_ANDROID_LATEST?: string;
+  APP_ANDROID_MINIMUM?: string;
 }
+
+/** "1.2.0"-style version, or null. */
+const cleanVersion = (v: string | undefined): string | null => (v && /^\d{1,3}(\.\d{1,3}){0,2}$/.test(v.trim()) ? v.trim() : null);
 
 const json = (data: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), {
@@ -297,6 +304,18 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
 
   // Search suggestions: the whole list (a few hundred names) so the app can suggest instantly while typing.
+  // Latest and minimum app versions per store, for the app's "update available" card (set in wrangler.toml).
+  if (path === '/v1/app-version' && req.method === 'GET') {
+    return json(
+      {
+        ios: { latest: cleanVersion(env.APP_IOS_LATEST), minimum: cleanVersion(env.APP_IOS_MINIMUM) },
+        android: { latest: cleanVersion(env.APP_ANDROID_LATEST), minimum: cleanVersion(env.APP_ANDROID_MINIMUM) },
+      },
+      200,
+      { 'cache-control': 'public, max-age=3600' },
+    );
+  }
+
   if (path === '/v1/suggest' && req.method === 'GET') {
     return cached('suggest', 600, async () => {
       let row = await getKv(env.DB, SUGGEST_KEY);

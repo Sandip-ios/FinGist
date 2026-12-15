@@ -14,6 +14,7 @@ import type { Story } from '../lib/types';
 import { MoreSheet } from './MoreSheet';
 import { StoryViewer } from './StoryViewer';
 import { TourOverlay } from './TourOverlay';
+import { UpdatePrompts } from './UpdatePrompts';
 import { CategoryFeed } from './CategoryFeed';
 import { FilterBar, visibleTabs } from './FilterBar';
 import { useFollows } from '../lib/follows';
@@ -154,6 +155,7 @@ export function FeedScreen() {
         onDismiss={() => { if (tourPending.current) { tourPending.current = false; setTimeout(tour.start, 250); } }}
       />
       <TourOverlay />
+      <UpdatePrompts />
       <StoryViewer stories={alertStory} start={0} title="Breaking news" onClose={() => setAlertStory(null)} />
       <SavedSheet visible={savedOpen} onClose={() => setSavedOpen(false)} />
       <SearchScreen visible={searchOpen} onClose={() => { setSearchOpen(false); setSearchQuery(undefined); }} onOpenTab={openTabById} initialQuery={searchQuery} />

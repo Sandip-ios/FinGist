@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 interface Extra {
   apiUrl?: string;
@@ -24,3 +25,10 @@ export const config = {
   projectId: extra.eas?.projectId ?? (Constants.easConfig as { projectId?: string } | undefined)?.projectId,
   version: Constants.expoConfig?.version ?? '1.0.0',
 };
+
+/** This app's page in the App Store / Google Play (the website on other platforms). */
+export function storeUrl(): string {
+  if (Platform.OS === 'ios' && config.iosAppStoreId) return `https://apps.apple.com/app/id${config.iosAppStoreId}`;
+  if (Platform.OS === 'android') return `https://play.google.com/store/apps/details?id=${config.androidPackage}`;
+  return config.websiteUrl;
+}
