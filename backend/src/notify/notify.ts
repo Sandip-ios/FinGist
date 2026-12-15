@@ -20,15 +20,14 @@ const STATE_ID = '__notify';
 const TOTAL = 'total';
 
 interface Candidate { id: string; title: string; summary: string; category: string | null; region: string; region_impact: string | null; companies?: string | null; alert_level?: string | null; published_at?: number }
-interface Device { token: string; region: string; quiet_hours: number; morning?: number; market_open?: number; breaking?: number }
+interface Device { token: string; region: string; quiet_hours: number; tz?: string | null; morning?: number; market_open?: number; breaking?: number }
 
 /**
  * Phones that want this story: its region matches the phone's India / Global / All choice (the same rule as
- * the home feed filter), and the phone is not in quiet hours. There is no fixed daily limit.
+ * the home feed filter), and the phone is not in quiet hours (night where the phone is). There is no fixed daily limit.
  */
 export function eligible(devices: Device[], story: RegionTagged, now: number): Device[] {
-  const quiet = inQuietHours(now);
-  return devices.filter((d) => inRegion(d.region, story) && !(quiet && d.quiet_hours));
+  return devices.filter((d) => inRegion(d.region, story) && !(d.quiet_hours && inQuietHours(now, d.tz)));
 }
 
 /** For notes written for everyone (market open, evening wrap): every region matches. */
@@ -128,7 +127,7 @@ export async function notifyOnce(db: D1Database, cfg: NotifyConfig, now = Date.n
   const claimed = await db.prepare('UPDATE stories SET notified_at = ?2 WHERE id = ?1 AND notified_at IS NULL').bind(pick.id, now).run();
   if (!claimed.meta.changes) return { skipped: 'already sent by another job' };
 
-  const all = (await db.prepare('SELECT token, region, quiet_hours FROM devices WHERE breaking = 1').all<Device>()).results;
+  const all = (await db.prepare('SELECT token, region, quiet_hours, tz FROM devices WHERE breaking = 1').all<Device>()).results;
   const followed = await recentlyFollowAlerted(db, pick.companies, now);
   const targets = eligible(all, pick, now).filter((d) => !followed.has(d.token));
   if (!targets.length) return { story: pick.id, level: pick.alert_level, sent: 0, devices: all.length };
@@ -191,7 +190,7 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
 
   const column = kind === 'morning' ? 'morning' : kind === 'evening' ? 'evening' : 'market_open';
   const audiences = DIGEST_AUDIENCES[kind];
-  const devices = (await db.prepare(`SELECT token, region, quiet_hours FROM devices WHERE ${column} = 1`).all<Device>()).results
+  const devices = (await db.prepare(`SELECT token, region, quiet_hours, tz FROM devices WHERE ${column} = 1`).all<Device>()).results
     .filter((d) => audiences.includes((d.region as Audience) ?? 'all'));
 
   // One note per audience for the morning mood; one shared note for the market opens.
@@ -313,19 +312,20 @@ async function digestStories(db: D1Database, kind: DigestKind, now: number, audi
 }
 
 
-export interface DevicePrefs { token: string; platform: string; region: string; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean }
+export interface DevicePrefs { token: string; platform: string; tz?: string | null; region: string; quietHours: boolean; morning: boolean; marketOpen: boolean; breaking: boolean; evening: boolean; followAlerts: boolean }
 
 export async function upsertDevice(db: D1Database, d: DevicePrefs, now: number) {
   await db
     .prepare(
-      `INSERT INTO devices (token, platform, region, quiet_hours, morning, market_open, breaking, evening, follow_alerts, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?8, ?8)
-       ON CONFLICT(token) DO UPDATE SET platform = ?2, region = ?3, quiet_hours = ?4, morning = ?5, market_open = ?6, breaking = ?7, evening = ?9, follow_alerts = ?10, updated_at = ?8
+      `INSERT INTO devices (token, platform, region, quiet_hours, morning, market_open, breaking, evening, follow_alerts, tz, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?11, ?8, ?8)
+       ON CONFLICT(token) DO UPDATE SET platform = ?2, region = ?3, quiet_hours = ?4, morning = ?5, market_open = ?6, breaking = ?7, evening = ?9, follow_alerts = ?10,
+         tz = COALESCE(?11, devices.tz), updated_at = ?8
        -- Phones re-register on every app start: only write when something changed (or once a week, to mark the phone as active).
        WHERE devices.platform IS NOT ?2 OR devices.region IS NOT ?3 OR devices.quiet_hours IS NOT ?4 OR devices.morning IS NOT ?5
           OR devices.market_open IS NOT ?6 OR devices.breaking IS NOT ?7 OR devices.evening IS NOT ?9 OR devices.follow_alerts IS NOT ?10
-          OR devices.updated_at < ?8 - 604800000`,
+          OR (?11 IS NOT NULL AND devices.tz IS NOT ?11) OR devices.updated_at < ?8 - 604800000`,
     )
-    .bind(d.token, d.platform, d.region, d.quietHours ? 1 : 0, d.morning ? 1 : 0, d.marketOpen ? 1 : 0, d.breaking ? 1 : 0, now, d.evening ? 1 : 0, d.followAlerts ? 1 : 0)
+    .bind(d.token, d.platform, d.region, d.quietHours ? 1 : 0, d.morning ? 1 : 0, d.marketOpen ? 1 : 0, d.breaking ? 1 : 0, now, d.evening ? 1 : 0, d.followAlerts ? 1 : 0, d.tz ?? null)
     .run();
 }
 

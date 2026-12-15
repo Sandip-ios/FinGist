@@ -46,7 +46,7 @@ export const companyNames = (json: string | null | undefined): { key: string; la
 };
 
 interface FollowStory { id: string; title: string; summary: string; category: string | null; companies: string | null; alert_sent: number; relevance?: string | null; alert_level?: string | null }
-interface Follower { token: string; name: string; last_alert_at: number; quiet_hours: number; breaking: number }
+interface Follower { token: string; name: string; last_alert_at: number; quiet_hours: number; breaking: number; tz?: string | null }
 
 export function buildFollowMessage(token: string, s: FollowStory, company: string): PushMessage {
   const first = s.summary.split(/(?<=[.!?])\s+/)[0] ?? s.summary;
@@ -82,11 +82,10 @@ export function storyKeys(s: Pick<FollowStory, 'title' | 'companies'>): { main: 
 
 /** Which followers of a story should get it now: one alert per phone per story, quiet hours respected. */
 export function pickFollowers(followers: Follower[], story: Pick<FollowStory, 'alert_sent' | 'relevance' | 'alert_level'>, now: number): Follower[] {
-  const quiet = inQuietHours(now);
   const seen = new Set<string>();
   return followers.filter((f) => {
     if (seen.has(f.token)) return false;
-    if (quiet && f.quiet_hours) return false;
+    if (f.quiet_hours && inQuietHours(now, f.tz)) return false;
     // Already sent to everyone as a news alert: don't send it twice.
     if (story.alert_sent && f.breaking) return false;
     seen.add(f.token);
@@ -125,7 +124,7 @@ export async function followOnce(db: D1Database, gemini?: GeminiConfig, now = Da
     if (!keys.length) continue;
     const { results: followers } = await db
       .prepare(
-        `SELECT f.token, f.name, f.last_alert_at, d.quiet_hours, d.breaking FROM follows f JOIN devices d ON d.token = f.token
+        `SELECT f.token, f.name, f.last_alert_at, d.quiet_hours, d.breaking, d.tz FROM follows f JOIN devices d ON d.token = f.token
          WHERE d.follow_alerts = 1 AND f.name IN (${keys.map((_, i) => `?${i + 1}`).join(',')})`,
       )
       .bind(...keys)

@@ -3,7 +3,7 @@ import { enrichBatch } from './enrich/enrich';
 import { RateLimitError, TransientError } from './enrich/gemini';
 import { photoSourceFromEnv } from './enrich/photos';
 import { deleteDevice, digestOnce, notifyOnce, upsertDevice } from './notify/notify';
-import { isExpoToken, sendTestPush } from './notify/push';
+import { cleanTimeZone, isExpoToken, sendTestPush } from './notify/push';
 import { MAX_FOLLOWS, followOnce, normalizeFollows, setFollows } from './notify/follow';
 import { evaluate, type Report } from './monitor/health';
 import { collect } from './monitor/collect';
@@ -286,7 +286,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     const region = body.region === 'india' || body.region === 'global' ? body.region : 'all';
     const platform = body.platform === 'android' ? 'android' : 'ios';
     await upsertDevice(env.DB, {
-      token: body.token, platform, region, quietHours: body.quietHours !== false,
+      token: body.token, platform, tz: cleanTimeZone(body.tz), region, quietHours: body.quietHours !== false,
       morning: body.morning !== false, marketOpen: body.marketOpen !== false, breaking: body.breaking !== false,
       evening: body.evening !== false, followAlerts: body.followAlerts !== false,
     }, Date.now());

@@ -7,7 +7,7 @@
 - [ ] Optional: alert times in Settings → Notifications shown in the phone's local time for people outside India.
 
 ## Server-only, after 1.1 is live (no app release needed)
-- [ ] Quiet hours and scheduled alerts in each phone's local time zone (1.1 sends the time zone).
+- [x] Quiet hours in each phone's local time zone (1.1 sends the time zone; server change Dec 2026, live after `npm run deploy`).
 
 # Version 1.1 (uploaded as iOS build 2, Dec 2026)
 

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildMessage, eligible, isRepeat, notableGapMinutes } from '../src/notify/notify';
 import { checkSameEvent, isSameEvent, looksLikeSameEvent } from '../src/notify/sameEvent';
-import { inQuietHours, isExpoToken, istParts, sendPush } from '../src/notify/push';
+import { cleanTimeZone, inQuietHours, isExpoToken, istParts, localHour, sendPush } from '../src/notify/push';
 
 afterEach(() => vi.unstubAllGlobals());
 
 // 2026-11-26 10:00 IST = 04:30 UTC; 23:00 IST = 17:30 UTC
 const DAY_IST = Date.parse('2026-11-26T04:30:00Z');
 const NIGHT_IST = Date.parse('2026-11-26T17:30:00Z');
-const dev = (over: Partial<{ token: string; region: string; quiet_hours: number; sent_day: string | null; sent_count: number }> = {}) => ({
+const dev = (over: Partial<{ token: string; region: string; quiet_hours: number; tz: string | null; sent_day: string | null; sent_count: number }> = {}) => ({
   token: 'ExponentPushToken[abcdefghijklmn]', region: 'all', quiet_hours: 1, sent_day: null, sent_count: 0, ...over,
 });
 
@@ -17,6 +17,27 @@ describe('time helpers', () => {
     expect(istParts(DAY_IST)).toEqual({ day: '2026-11-26', hour: 10 });
     expect(inQuietHours(DAY_IST)).toBe(false);
     expect(inQuietHours(NIGHT_IST)).toBe(true);
+  });
+  it('uses the phone time zone when known', () => {
+    // 10:00 IST = 04:30 UTC = 23:30 New York (previous day) = 08:30 Dubai = 04:30 London (winter)
+    expect(localHour(DAY_IST, 'America/New_York')).toBe(23);
+    expect(localHour(DAY_IST, 'Asia/Dubai')).toBe(8);
+    expect(localHour(DAY_IST, 'Europe/London')).toBe(4);
+    expect(inQuietHours(DAY_IST, 'America/New_York')).toBe(true);
+    expect(inQuietHours(DAY_IST, 'Asia/Dubai')).toBe(false);
+    // 23:00 IST = 17:30 UTC = 12:30 New York
+    expect(inQuietHours(NIGHT_IST, 'America/New_York')).toBe(false);
+    // Unknown or missing zone: Indian time
+    expect(localHour(DAY_IST, 'Mars/Base')).toBe(10);
+    expect(localHour(DAY_IST, null)).toBe(10);
+  });
+  it('accepts only real time zone names', () => {
+    expect(cleanTimeZone('Europe/London')).toBe('Europe/London');
+    expect(cleanTimeZone('America/Argentina/Buenos_Aires')).toBe('America/Argentina/Buenos_Aires');
+    expect(cleanTimeZone('Mars/Base')).toBeNull();
+    expect(cleanTimeZone('x'.repeat(80))).toBeNull();
+    expect(cleanTimeZone("Asia/Dubai'; DROP")).toBeNull();
+    expect(cleanTimeZone(42)).toBeNull();
   });
 });
 
@@ -35,6 +56,13 @@ describe('eligible', () => {
   it('respects quiet hours', () => {
     const ds = [dev({ token: 'quiet' }), dev({ token: 'night-owl', quiet_hours: 0 })];
     expect(eligible(ds, { region: 'india', region_impact: 'india' }, NIGHT_IST).map((d) => d.token)).toEqual(['night-owl']);
+  });
+  it('uses each phone\'s own night', () => {
+    const ds = [dev({ token: 'india' }), dev({ token: 'ny', tz: 'America/New_York' }), dev({ token: 'dubai', tz: 'Asia/Dubai' })];
+    const story = { region: 'india', region_impact: 'india' };
+    expect(eligible(ds, story, DAY_IST).map((d) => d.token)).toEqual(['india', 'dubai']);
+    // 23:00 IST = 21:30 Dubai (still evening) = 12:30 New York
+    expect(eligible(ds, story, NIGHT_IST).map((d) => d.token)).toEqual(['ny', 'dubai']);
   });
 });
 

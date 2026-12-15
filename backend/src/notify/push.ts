@@ -55,9 +55,31 @@ export function istParts(now: number): { day: string; hour: number } {
   return { day: ist.toISOString().slice(0, 10), hour: ist.getUTCHours() };
 }
 
-export function inQuietHours(now: number): boolean {
-  const { hour } = istParts(now);
+const hourFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Hour of the day (0–23) in a phone's time zone; Indian time when the zone is missing or unknown. */
+export function localHour(now: number, tz?: string | null): number {
+  if (!tz || tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return istParts(now).hour;
+  try {
+    let f = hourFormats.get(tz);
+    if (!f) { f = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }); hourFormats.set(tz, f); }
+    const h = Number(f.formatToParts(new Date(now)).find((x) => x.type === 'hour')?.value);
+    return Number.isFinite(h) ? h % 24 : istParts(now).hour;
+  } catch {
+    return istParts(now).hour;
+  }
+}
+
+/** Night time (10 pm – 7 am) where the phone is. */
+export function inQuietHours(now: number, tz?: string | null): boolean {
+  const hour = localHour(now, tz);
   return hour >= 22 || hour < 7;
+}
+
+/** A time zone name the app may send ("Europe/London"), or null if it is not a real IANA zone. */
+export function cleanTimeZone(x: unknown): string | null {
+  if (typeof x !== 'string' || x.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(x)) return null;
+  try { new Intl.DateTimeFormat('en-GB', { timeZone: x }); return x; } catch { return null; }
 }
 
 export const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
