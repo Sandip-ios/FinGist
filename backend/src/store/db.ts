@@ -203,7 +203,7 @@ export async function saveEnrichment(db: D1Database, id: string, e: Enrichment, 
     .prepare(
       `UPDATE stories SET status = ?2, summary = ?3, category = ?4, sentiment = ?5, relevance = ?6, region_impact = ?7,
          companies = ?8, flags = ?9, enriched_at = ?10, image_topic = ?11, alert_level = ?12, error = NULL,
-         feed_at = MIN(?10, published_at + 3600000) WHERE id = ?1`,
+         feed_at = published_at WHERE id = ?1`,
     )
     .bind(
       id, e.marketRelevant ? 'ready' : 'rejected', e.summary, e.category, e.sentiment, e.relevance, e.regionImpact,

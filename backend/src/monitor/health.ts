@@ -25,7 +25,7 @@ export interface Snapshot {
   now: number;
   dbOk: boolean;
   lastCron: number;                 // last scheduled run (ms), 0 = never
-  newestStory: number;              // feed_at of the newest ready story
+  newestStory: number;              // feed_at (publisher's time) of the newest ready story
   pending: number;                  // stories waiting for a summary
   oldestPending: number;            // published_at of the oldest one (0 = none)
   gemini: { lastError: string | null; lastErrorAt: number; lastOkAt: number };

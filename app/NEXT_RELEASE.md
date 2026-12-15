@@ -3,6 +3,8 @@
 ## Next update after 1.2 (e.g. 1.2.1)
 - [ ] **Continue pill fix**: ✕ now hides "Continue where you left off" in every tab and it stays hidden (it came back
       when you left a tab and returned). It is offered only for the spot from before this visit, after a break.
+- [ ] **New-story count**: the feed is now in publisher-time order (server change, live after deploy). A story that
+      arrives late can land above the card you are on; the "N new stories" pill now counts it too.
 - [ ] Before building: set `"version"` (e.g. "1.2.1") and iOS `"buildNumber": "4"` in `app/app.json`.
 - [ ] Optional: add a `WHATS_NEW` entry for that version in `app/src/lib/whatsNew.ts` (none = no sheet).
 

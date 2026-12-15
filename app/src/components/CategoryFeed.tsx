@@ -30,6 +30,10 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
   const tour = useTour();
   const topSeenId = useRef<string | null>(null);
   const currentId = useRef<string | null>(null);
+  // Stories the reader has reached or swiped past (everything at or above the card they settled on).
+  // The feed is in publisher-time order, so a story that arrives late can land above the reader's card:
+  // any story above them that is not in this set counts as new.
+  const passed = useRef(new Set<string>());
 
   const follows = useFollows();
   const following = category === FOLLOWING_TAB;
@@ -123,16 +127,23 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
     scrollY.setValue(placeIdx * h);
     setIndex(placeIdx);
     currentId.current = items[placeIdx]?.id ?? null;
+    markPassed(placeIdx);
     setPlaceDone(true);
   }, [placeIdx, h, items, scrollY]);
 
-  const newCount = topSeenId.current ? Math.max(0, items.findIndex((s) => s.id === topSeenId.current)) : 0;
+  const markPassed = useCallback((upTo: number) => {
+    for (let k = 0; k <= upTo && k < items.length; k++) passed.current.add(items[k]!.id);
+  }, [items]);
+  // First card on screen counts as seen.
+  useEffect(() => { if (items[0] && passed.current.size === 0) passed.current.add(items[0].id); }, [items]);
+  let newCount = 0;
+  for (let k = 0; k < index && k < items.length; k++) if (!passed.current.has(items[k]!.id)) newCount++;
 
   const goTop = useCallback(() => {
     list.current?.scrollToOffset({ offset: 0, animated: true });
     setIndex(0);
     currentId.current = items[0]?.id ?? null;
-    if (items[0]) topSeenId.current = items[0].id;
+    if (items[0]) { topSeenId.current = items[0].id; passed.current.add(items[0].id); }
   }, [items]);
 
   const onRefresh = useCallback(async () => {
@@ -157,6 +168,7 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
     if (!h) return;
     const i = Math.max(0, Math.min(items.length, Math.round(e.nativeEvent.contentOffset.y / h)));
     currentId.current = items[i]?.id ?? currentId.current;
+    markPassed(i);
     remember(items[i]);
     if (place && i >= placeIdx && placeIdx >= 0) setPlaceDone(true);
     // Back at the top: the newest story has now been seen.

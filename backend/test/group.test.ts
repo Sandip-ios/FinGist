@@ -139,3 +139,18 @@ describe('groups in the database', () => {
     expect(topics).toEqual([{ label: 'IndiGo', count: 3 }, { label: 'Gold', count: 3 }]);
   });
 });
+
+describe('feed order', () => {
+  it('follows the publisher time shown on the card, even when a summary is ready later', async () => {
+    const db = testD1();
+    const older = story('Zee Entertainment to buy 51% stake in White Fox Labs', { publishedAt: NOW - 17 * 60_000 });
+    const newer = story('Wholesale prices fall in November due to cheaper oil', { publishedAt: NOW - 13 * 60_000 });
+    await insertStories(db, [older, newer]);
+    // The newer story is summarized first, the older one a few minutes later.
+    await saveEnrichment(db, newer.id, enr({ companies: [] }), NOW - 10 * 60_000);
+    await saveEnrichment(db, older.id, enr({ companies: [] }), NOW - 2 * 60_000);
+    const feed = await queryFeed(db, { limit: 10 });
+    expect(feed.map((s) => s.id)).toEqual([newer.id, older.id]);
+    expect(feed.map((s) => s.feedAt)).toEqual([newer.publishedAt, older.publishedAt]);
+  });
+});
