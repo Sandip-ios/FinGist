@@ -1,17 +1,32 @@
 # FinGist: next release checklist
 
-## Waiting for 1.2 (not in the 1.1 build)
+## Version 1.3 (next upload; 1.2 was skipped)
 - [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
       newest story and check for new news, instead of swiping all the way up.
 - [ ] **Update card**: when a newer version is in the store, a small card at the bottom says so ("Update" opens the
       store page; ✕ hides it until the next version). In an emergency the server can also require an update.
 - [ ] **What's new sheet**: shown once after updating (not on a fresh install). Text in `app/src/lib/whatsNew.ts`,
       one entry per version.
-- [x] Version: `"version": "1.2.0"` in `app/app.json` (iOS build number 3; raise it for every new upload).
+- [x] Version: `"version": "1.3.0"` in `app/app.json` (iOS build number 3; raise it for every new upload).
 - [ ] **After each store release is live**: set `APP_IOS_LATEST` / `APP_ANDROID_LATEST` in `backend/wrangler.toml`
       to the new version and run `npm run deploy`. Never raise it before the version is live in that store, or the
       card points people to an update they can't get yet. `*_MINIMUM` is for emergencies only.
 - [ ] Optional: alert times in Settings → Notifications shown in the phone's local time for people outside India.
+
+### 1.3 "What's New" text (both stores)
+```
+• Back to the latest news in one tap: tap the tab you are on, or the FinGist logo
+• A small reminder when a new version of FinGist is available
+• Quieter nights abroad: alerts now follow your own time zone
+• Small fixes and improvements
+```
+
+### 1.3 notes for the reviewer
+```
+FinGist is a market news reader. No login needed.
+
+New in 1.3: tapping the current tab or the FinGist logo jumps back to the newest story. A small card appears only when a newer version is in the App Store and can be closed. Alerts are news only and can be turned off in More → Notifications. News only, not investment advice.
+```
 
 ## Server-only, after 1.1 is live (no app release needed)
 - [x] Quiet hours in each phone's local time zone (1.1 sends the time zone; server change Dec 2026, live after `npm run deploy`).
