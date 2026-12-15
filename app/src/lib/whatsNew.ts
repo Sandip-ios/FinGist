@@ -11,7 +11,7 @@ export interface WhatsNewItem { icon: keyof typeof Ionicons.glyphMap; title: str
  * Add an entry for each release with something worth telling; versions without one show nothing.
  */
 export const WHATS_NEW: Record<string, WhatsNewItem[]> = {
-  '1.3.0': [
+  '1.2.0': [
     { icon: 'arrow-up-circle-outline', title: 'Back to the latest in one tap', text: 'Tap the tab you are on, or the FinGist logo, to jump to the newest story and check for new news.' },
     { icon: 'notifications-outline', title: 'Update reminders', text: 'A small card tells you when a new version of FinGist is ready in the store.' },
   ],
