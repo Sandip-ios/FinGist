@@ -14,9 +14,44 @@ let places: Record<string, ReadingPlace> | null = null;
 let loading: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * Start of the current visit: app start, or coming back after a break (FeedScreen calls markBreak when it
+ * reloads the news after time in the background). Only places saved before this are offered, so reading
+ * during this visit never brings the pill back.
+ */
+let visitStart = Date.now();
+/** Places saved before this time were dismissed with ✕ (kept on the phone, for every tab at once). */
+const DISMISSED_KEY = 'fingist.readingPlaceDismissed.v1';
+let dismissedAt = 0;
+const listeners = new Set<() => void>();
+
+export function markBreak(now = Date.now()): void {
+  visitStart = now;
+}
+
+/** ✕ on the pill: hide it in every tab until the next break. */
+export function dismissReadingPlaces(now = Date.now()): void {
+  dismissedAt = now;
+  AsyncStorage.setItem(DISMISSED_KEY, String(now)).catch(() => {});
+  for (const l of listeners) l();
+}
+
+/** Called when the pill is dismissed in any tab. */
+export function onReadingPlacesDismissed(l: () => void): () => void {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
+
+/** Pure rule (tested separately): is this saved place worth offering now? */
+export function offerPlace(p: ReadingPlace | undefined, now: number, visit: number, dismissed: number): boolean {
+  return !!p && now - p.at < PLACE_MAX_AGE_MS && p.at < visit && p.at > dismissed;
+}
+
 function load(): Promise<void> {
-  loading ??= AsyncStorage.getItem(KEY)
-    .then((v) => {
+  loading ??= Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(DISMISSED_KEY).catch(() => null)])
+    .then(([v, d]) => {
+      const n = Number(d);
+      if (Number.isFinite(n) && n > dismissedAt) dismissedAt = n;
       const o = parseObject<Record<string, ReadingPlace>>(v);
       places = {};
       for (const [k, p] of Object.entries(o)) {
@@ -30,7 +65,7 @@ function load(): Promise<void> {
 export async function getReadingPlace(feed: string, now = Date.now()): Promise<ReadingPlace | null> {
   await load();
   const p = places![feed];
-  return p && now - p.at < PLACE_MAX_AGE_MS ? p : null;
+  return offerPlace(p, now, visitStart, dismissedAt) ? p! : null;
 }
 
 export function saveReadingPlace(feed: string, place: ReadingPlace): void {

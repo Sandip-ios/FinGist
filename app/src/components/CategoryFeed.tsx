@@ -6,7 +6,7 @@ import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshCont
 import { fetchFeed, fetchFollowing } from '../lib/api';
 import { useFollows } from '../lib/follows';
 import { useMarkReadAfter } from '../lib/readStories';
-import { getReadingPlace, saveReadingPlace, type ReadingPlace } from '../lib/readingPlace';
+import { dismissReadingPlaces, getReadingPlace, onReadingPlacesDismissed, saveReadingPlace, type ReadingPlace } from '../lib/readingPlace';
 import { useTour } from '../lib/tour';
 import type { RegionFilter, Story } from '../lib/types';
 import { BRAND, useTheme } from '../theme';
@@ -55,7 +55,9 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
   useEffect(() => {
     let live = true;
     getReadingPlace(feedKey).then((p) => { if (live) setPlace(p); }).catch(() => {});
-    return () => { live = false; };
+    // ✕ in any tab hides the pill in every tab.
+    const off = onReadingPlacesDismissed(() => setPlaceDone(true));
+    return () => { live = false; off(); };
   }, [feedKey]);
 
   const items: Story[] = useMemo(() => {
@@ -256,7 +258,7 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
         <Pressable style={[s.continuePill, newCount > 0 && index > 0 && { top: 54 }]} onPress={goToPlace} accessibilityRole="button" accessibilityLabel="Continue where you left off">
           <Ionicons name="arrow-down" size={15} color={BRAND.navy} />
           <Text style={s.continueText}>Continue where you left off</Text>
-          <Pressable onPress={() => setPlaceDone(true)} hitSlop={10} accessibilityLabel="Dismiss">
+          <Pressable onPress={() => dismissReadingPlaces()} hitSlop={10} accessibilityLabel="Dismiss">
             <Ionicons name="close" size={15} color={BRAND.navy} />
           </Pressable>
         </Pressable>

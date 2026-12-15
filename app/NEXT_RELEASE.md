@@ -3,6 +3,8 @@
 ## Version 1.2 (next upload)
 - [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
       newest story and check for new news, instead of swiping all the way up.
+- [ ] **Continue pill fix**: ✕ now hides "Continue where you left off" in every tab and it stays hidden (it came back
+      when you left a tab and returned). It is offered only for the spot from before this visit, after a break.
 - [ ] **Update card**: when a newer version is in the store, a small card at the bottom says so ("Update" opens the
       store page; ✕ hides it until the next version). In an emergency the server can also require an update.
 - [ ] **What's new sheet**: shown once after updating (not on a fresh install). Text in `app/src/lib/whatsNew.ts`,

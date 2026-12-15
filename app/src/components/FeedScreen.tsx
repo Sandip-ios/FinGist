@@ -15,6 +15,7 @@ import { MoreSheet } from './MoreSheet';
 import { StoryViewer } from './StoryViewer';
 import { TourOverlay } from './TourOverlay';
 import { UpdatePrompts } from './UpdatePrompts';
+import { markBreak } from '../lib/readingPlace';
 import { CategoryFeed } from './CategoryFeed';
 import { FilterBar, visibleTabs } from './FilterBar';
 import { useFollows } from '../lib/follows';
@@ -58,7 +59,7 @@ export function FeedScreen() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void noteActiveDay();
       if (state === 'background') backgroundAt.current = Date.now();
-      if (state === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > 60_000) setResumeKey((k) => k + 1);
+      if (state === 'active' && backgroundAt.current && Date.now() - backgroundAt.current > 60_000) { markBreak(); setResumeKey((k) => k + 1); }
       if (state === 'active') backgroundAt.current = null;
     });
     return () => sub.remove();
