@@ -127,7 +127,7 @@ Questions or feedback: sandypatel8889@gmail.com
 |---|---|---|
 | App icon | `play/icon-512.png` | 512 × 512 PNG |
 | Feature graphic | `play/feature-1024x500.png` | 1024 × 500 PNG |
-| Phone screenshots (2–8) | `play/phone-1.png` … `phone-5.png` | 1080 × 1920 PNG |
+| Phone screenshots (2–8) | `play/phone-1.png` … `phone-5.png` | 1080 × 2160 PNG (Android frame; remake with `node app/store-assets/play.js`) |
 | Video | leave empty | |
 | Tablet screenshots | leave empty (optional) | |
 
