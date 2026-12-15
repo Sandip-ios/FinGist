@@ -57,38 +57,41 @@ New: follow the companies you care about and get an alert when there is news abo
 
 ### Description (max 4000)
 ```
-Stock market news made short and simple. FinGist turns the day's share market and business news into quick cards: the publisher's headline, a 30 to 50 word summary in plain English, and a link to the full article.
+FinGist is a stock market news app that turns the day's share market, business and finance news into short, simple cards. Read the publisher's headline and a 30 to 50 word summary in plain English, then open the full article if you want more.
 
-QUICK MARKET NEWS
-• One story per card. Swipe up for the next story, swipe left or right to change topic.
+STOCK MARKET NEWS IN SHORT
+• One story per card: swipe up for the next story, swipe left or right to change topic.
 • Topics: Top stories, Markets, Stocks, Earnings, IPO, Economy, Policy, Banking, Commodities, Corporate actions and Global markets.
-• Indian share market, global markets, or both: you choose.
-• Each card shows the category, the companies involved, the tone of the news and how important it is.
+• Indian stock market news, global markets news, or both: you choose.
+• Each card shows the category, the companies involved, whether the news is positive or negative, and how important it is.
+• One card per story: when several publishers report the same news, their headlines and the latest updates are listed together.
 
-FOLLOW YOUR COMPANIES
+FOLLOW STOCKS AND COMPANIES
 • Follow the listed companies you care about.
 • Their news collects in your own Following tab.
-• Get an alert when there is news about them.
+• Get a stock alert when there is news about a company you follow.
 
 MARKET ALERTS ON YOUR TERMS
-• Morning market mood before the Indian market opens.
+• Morning market mood before the Indian share market opens.
 • Market open updates for India and the US.
 • Evening wrap after the Indian market closes.
-• Alerts for major market news, such as interest rate decisions and big market moves.
-• Other important news is spaced out, alerts are quiet at night, and you choose which alerts you get.
+• Alerts for major business news, such as interest rate decisions and big market moves.
+• Alerts are spaced out, stay quiet at night in your own time zone, and every type can be turned off.
 
-SEARCH AND DISCOVER
+SEARCH AND TRENDING NEWS
 • Search any company, stock symbol or topic, with suggestions as you type.
-• See which companies are in the news today.
+• See trending topics and the companies in the news today.
+• Results, IPO news and economy news are one search away.
 
-SAVE AND SHARE
-• Bookmark stories to read later.
-• Share a story as a clean image card with a link.
-
-EASY TO READ
-• Light, Night or Auto theme.
-• News you have loaded stays available offline.
+READ YOUR WAY
+• Continue where you left off after a break.
+• Stories you have already read are marked.
+• Bookmark stories to read later and share any story as a clean image card.
+• Light, Night or Auto theme, and news you have loaded stays available offline.
 • No account, no sign-up and no ads.
+
+FOR INVESTORS IN INDIA AND ABROAD
+Whether you trade every day, invest for the long term or follow the Indian stock market from another country, FinGist keeps you up to date with business news in a few minutes a day.
 
 CREDIT TO PUBLISHERS
 News comes from the public news feeds of business publishers, central banks and market regulators. Every card names its publisher and links to the original article. Summaries are created automatically from the publisher's headline and description and may miss details, so please read the full story before relying on it.
