@@ -1,10 +1,14 @@
 # FinGist: next release checklist
 
-## Version 1.2 (next upload)
-- [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
-      newest story and check for new news, instead of swiping all the way up.
+## Next update after 1.2 (e.g. 1.2.1)
 - [ ] **Continue pill fix**: ✕ now hides "Continue where you left off" in every tab and it stays hidden (it came back
       when you left a tab and returned). It is offered only for the spot from before this visit, after a break.
+- [ ] Before building: set `"version"` (e.g. "1.2.1") and iOS `"buildNumber": "4"` in `app/app.json`.
+- [ ] Optional: add a `WHATS_NEW` entry for that version in `app/src/lib/whatsNew.ts` (none = no sheet).
+
+## Version 1.2 (iOS build 3 and Android submitted for review, Dec 2026)
+- [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
+      newest story and check for new news, instead of swiping all the way up.
 - [ ] **Update card**: when a newer version is in the store, a small card at the bottom says so ("Update" opens the
       store page; ✕ hides it until the next version). In an emergency the server can also require an update.
 - [ ] **What's new sheet**: shown once after updating (not on a fresh install). Text in `app/src/lib/whatsNew.ts`,
