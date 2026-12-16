@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as StoreReview from 'expo-store-review';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { COLUMN } from '../lib/layout';
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -169,7 +171,8 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
-      <View style={[st.container, { paddingBottom: insets.bottom }]}>
+      <View style={st.container}>
+      <View style={[COLUMN, { paddingBottom: insets.bottom }]}>
         <View style={st.header}>
           {page === 'alerts' ? (
             <Pressable onPress={() => pager.current?.setPage(0)} hitSlop={12} style={st.back} accessibilityLabel="Back to More">
@@ -219,7 +222,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
             <View style={st.group}>
               <View style={st.row}>
                 <View style={[st.rowIcon, { backgroundColor: t.chip }]}><Ionicons name={t.isDark ? 'moon' : 'sunny'} size={17} color={accent} /></View>
-                <Text style={[st.rowLabel, { flex: 1 }]}>Theme</Text>
+                <Text style={[st.rowLabel, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Theme</Text>
                 <View style={st.segment}>
                   {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => {
                     const active = mode === m;
@@ -338,6 +341,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
           </ScrollView>
           </View>
         </Pager>
+      </View>
       </View>
     </Modal>
   );

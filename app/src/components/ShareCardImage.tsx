@@ -41,10 +41,10 @@ export const ShareCardImage = forwardRef<HostInstance, Props>(function ShareCard
       <LinearGradient colors={['#0a2fb0', BRAND.navy, '#000c3d']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
 
       <View style={[s.top, !isStory && { paddingTop: 12, paddingBottom: 8 }]}>
-        <Text style={[s.word, !isStory && { fontSize: 22 }]}>
-          Fin<Text style={{ color: BRAND.lime }}>Gist</Text>
+        <Text allowFontScaling={false} style={[s.word, !isStory && { fontSize: 22 }]}>
+          Fin<Text allowFontScaling={false} style={{ color: BRAND.lime }}>Gist</Text>
         </Text>
-        <Text style={s.tagline}>Market news in 60 words</Text>
+        <Text allowFontScaling={false} style={s.tagline}>Market news in 60 words</Text>
       </View>
 
       <View style={[s.card, { flex: 1 }]}>
@@ -58,29 +58,29 @@ export const ShareCardImage = forwardRef<HostInstance, Props>(function ShareCard
           )}
           <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
           <View style={s.photoTop}>
-            <View style={s.glass}><Ionicons name={cat.icon} size={11} color="#fff" /><Text style={s.glassText}>{cat.label}</Text></View>
+            <View style={s.glass}><Ionicons name={cat.icon} size={11} color="#fff" /><Text allowFontScaling={false} style={s.glassText}>{cat.label}</Text></View>
           </View>
           <View style={s.photoBottom}>
-            <Text style={s.source} numberOfLines={1}>{story.source}</Text>
-            <Text style={s.date}>{date}</Text>
+            <Text allowFontScaling={false} style={s.source} numberOfLines={1}>{story.source}</Text>
+            <Text allowFontScaling={false} style={s.date}>{date}</Text>
           </View>
         </View>
 
         <View style={s.body}>
-          <Text style={[s.title, !isStory && { fontSize: 16, lineHeight: 21 }]} numberOfLines={isStory ? 4 : 3}>{story.title}</Text>
+          <Text allowFontScaling={false} style={[s.title, !isStory && { fontSize: 16, lineHeight: 21 }]} numberOfLines={isStory ? 4 : 3}>{story.title}</Text>
           {story.summary ? (
-            <Text style={[s.summary, !isStory && { fontSize: 12.5, lineHeight: 18 }]} numberOfLines={isStory ? 8 : 4}>{story.summary}</Text>
+            <Text allowFontScaling={false} style={[s.summary, !isStory && { fontSize: 12.5, lineHeight: 18 }]} numberOfLines={isStory ? 8 : 4}>{story.summary}</Text>
           ) : null}
           <View style={s.pills}>
             {sentiment && (
               <View style={[s.pill, { backgroundColor: sentiment.bg }]}>
                 <Ionicons name={sentiment.icon} size={11} color={sentiment.color} />
-                <Text style={[s.pillText, { color: sentiment.color }]}>{sentiment.label}</Text>
+                <Text allowFontScaling={false} style={[s.pillText, { color: sentiment.color }]}>{sentiment.label}</Text>
               </View>
             )}
             {story.companies.slice(0, isStory ? 3 : 2).map((c) => (
               <View key={c.name} style={[s.pill, { backgroundColor: '#eef2ff' }]}>
-                <Text style={[s.pillText, { color: '#1e3a8a' }]} numberOfLines={1}>{c.symbol ?? c.name}</Text>
+                <Text allowFontScaling={false} style={[s.pillText, { color: '#1e3a8a' }]} numberOfLines={1}>{c.symbol ?? c.name}</Text>
               </View>
             ))}
           </View>
@@ -92,9 +92,9 @@ export const ShareCardImage = forwardRef<HostInstance, Props>(function ShareCard
           <QRCode value={link} size={isStory ? 64 : 52} color={BRAND.navy} backgroundColor="#ffffff" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.cta}>Read the full story</Text>
-          <Text style={s.link} numberOfLines={1}>{shortLink}</Text>
-          <Text style={s.small} numberOfLines={2}>
+          <Text allowFontScaling={false} style={s.cta}>Read the full story</Text>
+          <Text allowFontScaling={false} style={s.link} numberOfLines={1}>{shortLink}</Text>
+          <Text allowFontScaling={false} style={s.small} numberOfLines={2}>
             Summary by FinGist · Source: {story.source} · Not investment advice{story.image ? ` · Photo: ${story.image.photographer} / ${story.image.providerName}` : ''}
           </Text>
         </View>

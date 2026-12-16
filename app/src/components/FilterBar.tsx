@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { MAX_COLUMN } from '../lib/layout';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Text } from './AppText';
 import { useTourRef } from '../lib/tour';
 import type { RegionFilter } from '../lib/types';
 import { BRAND, CATEGORIES, useTheme } from '../theme';
@@ -118,7 +120,7 @@ const s = StyleSheet.create({
   tabText: { fontSize: 14.5 },
   underline: { height: 3, borderRadius: 2, alignSelf: 'stretch', marginTop: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'flex-start', paddingTop: 150, paddingHorizontal: 16 },
-  menu: { borderRadius: 18, padding: 8, borderWidth: 1, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  menu: { width: '100%', maxWidth: MAX_COLUMN - 32, alignSelf: 'center', borderRadius: 18, padding: 8, borderWidth: 1, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   menuTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 10, paddingVertical: 8 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 12, borderRadius: 12 },
   menuLabel: { fontSize: 16, fontWeight: '700' },

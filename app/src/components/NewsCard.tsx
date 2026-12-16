@@ -3,8 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
+import { useLayout } from '../lib/layout';
 import { memo, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import { Text } from './AppText';
 import { useBookmarks } from '../lib/bookmarks';
 import { useOpenSearch } from '../lib/openSearch';
 import { useTour } from '../lib/tour';
@@ -42,7 +44,10 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   const related = story.related ?? [];
   const hasRelated = related.length > 0;
   // Photo scales with the screen so the text still fits on small phones; a bit shorter when related headlines are listed.
-  const fullPhotoH = Math.round(Math.min(250, Math.max(150, screenH * 0.27)));
+  // Tablets: a wider column gets a taller photo and slightly larger text (see layout.ts).
+  const { tablet, columnW } = useLayout();
+  const bigText = tablet && screenH >= 900; // tall tablet screen (portrait); landscape keeps phone sizes
+  const fullPhotoH = Math.round(Math.min(tablet ? Math.max(250, Math.min(360, columnW * 0.5)) : 250, Math.max(150, screenH * 0.27)));
   const basePhotoH = story.image ? (hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH) : hasRelated ? 120 : 140;
 
   // "More on this story": show as many headlines (up to 3) as fit under the summary; the rest open inside the card.
@@ -108,6 +113,9 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
       controlsColor: BRAND.navy,
       toolbarColor: t.isDark ? '#0b1222' : '#ffffff',
       presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+      // Android: Chrome Custom Tab with the page title, its bar hides while reading.
+      showTitle: true,
+      enableBarCollapsing: true,
     }).catch(() => {});
   };
 
@@ -202,9 +210,9 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
               {story.source} · <TimeAgo ms={story.publishedAt} />{story.updated ? '  ·  UPDATED' : ''}{wasRead ? '  ·  ✓ Read' : ''}
             </Text>
           )}
-          <Text style={s.title} accessibilityRole="header" numberOfLines={5}>{story.title}</Text>
+          <Text style={[s.title, bigText && s.titleBig]} accessibilityRole="header" numberOfLines={5}>{story.title}</Text>
           {story.summary ? (
-            <Text style={s.summary}>{story.summary}</Text>
+            <Text style={[s.summary, bigText && s.summaryBig]}>{story.summary}</Text>
           ) : (
             <Text style={s.noSummary}>Summary not available for this story. Tap “Read full story” for the article.</Text>
           )}
@@ -339,6 +347,8 @@ const styles = (t: Theme) =>
     body: { flex: 1, paddingHorizontal: 18, paddingTop: 14, overflow: 'hidden' },
     title: { color: t.text, fontSize: 20.5, lineHeight: 27, fontWeight: '800', letterSpacing: -0.3 },
     summary: { color: t.textBody, fontSize: 16, lineHeight: 25, marginTop: 10, letterSpacing: 0.05 },
+    titleBig: { fontSize: 24, lineHeight: 31 },
+    summaryBig: { fontSize: 18.5, lineHeight: 29 },
     noSummary: { color: t.textMuted, fontSize: 15, lineHeight: 22, marginTop: 10, fontStyle: 'italic' },
     pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 },
     pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, maxWidth: '70%' },

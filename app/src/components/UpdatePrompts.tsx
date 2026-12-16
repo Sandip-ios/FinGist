@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MAX_COLUMN } from '../lib/layout';
+import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppUpdate } from '../lib/appVersion';
 import { storeUrl } from '../lib/config';
@@ -93,7 +95,7 @@ const styles = (t: Theme) =>
     cardBtn: { backgroundColor: BRAND.lime, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 7 },
     cardBtnText: { color: '#0b1530', fontSize: 13.5, fontWeight: '800' },
     backdrop: { flex: 1, backgroundColor: 'rgba(2,6,23,0.45)' },
-    sheet: { backgroundColor: t.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 22, paddingTop: 10 },
+    sheet: { width: '100%', maxWidth: MAX_COLUMN, alignSelf: 'center', backgroundColor: t.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 22, paddingTop: 10 },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 16 },
     sheetTitle: { color: t.text, fontSize: 21, fontWeight: '800', marginBottom: 14 },
     item: { flexDirection: 'row', gap: 14, marginBottom: 16, alignItems: 'flex-start' },

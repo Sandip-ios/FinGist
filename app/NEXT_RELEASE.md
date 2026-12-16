@@ -6,6 +6,13 @@
       Swiping to the next story without tapping it also hides it in that tab (you chose to read the new stories).
 - [ ] **New-story count**: the feed is now in publisher-time order (server change, live after deploy). A story that
       arrives late can land above the card you are on; the "N new stories" pill now counts it too.
+- [ ] **Tablets (Android)**: the app is a centred reading column on tablets (no stretched cards), with a
+      taller photo and larger text in portrait. Tablets can rotate to landscape; phones stay in portrait.
+- [ ] **Large text setting**: the phone's text size setting still enlarges text, but at most 1.2x, so cards keep
+      their summary (it was cut off on iPhones with very large text) and labels like "Theme" don't break.
+- [ ] **Smoother pull to refresh**: the first card no longer shrinks/fades while pulling, and there is no extra
+      scroll jump when the spinner closes.
+- [ ] New native module (expo-screen-orientation): needs a fresh EAS build (not an over-the-air update).
 - [ ] Before building: set `"version"` (e.g. "1.2.1") and iOS `"buildNumber": "4"` in `app/app.json`.
 - [ ] Optional: add a `WHATS_NEW` entry for that version in `app/src/lib/whatsNew.ts` (none = no sheet).
 

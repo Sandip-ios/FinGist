@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Platform, Pressable, RefreshControl, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Text } from './AppText';
 import { fetchFeed, fetchFollowing } from '../lib/api';
 import { useFollows } from '../lib/follows';
 import { useMarkReadAfter } from '../lib/readStories';
@@ -140,6 +141,8 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
   let newCount = 0;
   for (let k = 0; k < index && k < items.length; k++) if (!passed.current.has(items[k]!.id)) newCount++;
 
+  const latestItems = useRef(items);
+  latestItems.current = items;
   const goTop = useCallback(() => {
     list.current?.scrollToOffset({ offset: 0, animated: true });
     setIndex(0);
@@ -147,13 +150,33 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
     if (items[0]) { topSeenId.current = items[0].id; passed.current.add(items[0].id); }
   }, [items]);
 
+  // Pull to refresh happens on the first card, so the list is already at the top: no scroll animation
+  // afterwards (it fought the spinner closing and made the card jump). The spinner stays at least a
+  // moment so it doesn't flicker on a fast connection.
   const onRefresh = useCallback(async () => {
     setPulling(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const started = Date.now();
     await query.refetch().catch(() => {});
+    const wait = 700 - (Date.now() - started);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     setPulling(false);
-    goTop();
-  }, [query, goTop]);
+    setIndex(0);
+    const top = latestItems.current[0]; // the refreshed list, not the one from before the pull
+    currentId.current = top?.id ?? null;
+    if (top) { topSeenId.current = top.id; passed.current.add(top.id); }
+  }, [query]);
+
+  // Rotation (tablets) or a split-screen resize changes the card height: snap back onto the same card.
+  const lastH = useRef(h);
+  useEffect(() => {
+    if (!h || h === lastH.current) return;
+    lastH.current = h;
+    requestAnimationFrame(() => {
+      list.current?.scrollToOffset({ offset: index * h, animated: false });
+      scrollY.setValue(index * h);
+    });
+  }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tab tapped again (or the logo): back to the newest story and check for new ones, like pull-to-refresh.
   const lastSignal = useRef(topSignal);

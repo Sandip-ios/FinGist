@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { useFollows, type FollowedCompany } from '../lib/follows';
 import { BRAND, useTheme } from '../theme';
 

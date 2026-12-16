@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Story } from '../lib/types';
 import { useTheme } from '../theme';
@@ -23,6 +24,17 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
   useEffect(() => {
     if (stories && h > 0) scrollY.setValue(Math.min(start, stories.length - 1) * h);
   }, [stories, start, h, scrollY]);
+  // Tablet rotated: stay on the same card at the new height.
+  const list = useRef<{ scrollToOffset: (o: { offset: number; animated: boolean }) => void } | null>(null);
+  const lastH = useRef(h);
+  useEffect(() => {
+    if (!h || !stories || h === lastH.current) return;
+    const first = lastH.current === 0;
+    lastH.current = h;
+    if (first) return; // the first layout uses initialScrollIndex
+    const i = Math.min(index, stories.length - 1);
+    requestAnimationFrame(() => { list.current?.scrollToOffset({ offset: i * h, animated: false }); scrollY.setValue(i * h); });
+  }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal visible={!!stories} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
       <SwipeToClose visible={!!stories} onClose={onClose}>
@@ -37,6 +49,7 @@ export function StoryViewer({ stories, start, title, onClose }: { stories: Story
         <View style={{ flex: 1 }} onLayout={(e) => { const v = Math.round(e.nativeEvent.layout.height); if (v > 0) setH(v); }}>
           {stories && h > 0 && (
             <Animated.FlatList
+              ref={list as never}
               data={stories}
               keyExtractor={(x: Story) => x.id}
               renderItem={({ item, index: i }: { item: Story; index: number }) => (

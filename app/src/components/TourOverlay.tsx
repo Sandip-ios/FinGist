@@ -2,7 +2,8 @@ import RNMaskedView from '@react-native-masked-view/masked-view';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './AppText';
 import Svg, { Path } from 'react-native-svg';
 import { TOUR_STEPS, useTour } from '../lib/tour';
 import { BRAND, useTheme } from '../theme';
@@ -106,7 +107,7 @@ export function TourOverlay() {
     const id = setTimeout(() => measure(true), 120);
     const id2 = setTimeout(() => measure(false), 520);
     return () => { clearTimeout(id); clearTimeout(id2); };
-  }, [tour.active, tour.step]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tour.active, tour.step, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!tour.active) return;
@@ -151,7 +152,7 @@ export function TourOverlay() {
 
         <Animated.View
           onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (Math.abs(h - tipH) > 2) setTipH(h); }}
-          style={[styles.tip, { top: tipTop, backgroundColor: t.card, opacity: appear }]}
+          style={[styles.tip, { top: tipTop, left: Math.max(16, (W - 520) / 2), right: Math.max(16, (W - 520) / 2), backgroundColor: t.card, opacity: appear }]}
         >
           <Animated.View style={{ opacity: content }}>
             <Text style={[styles.title, { color: t.text }]}>{step.title}</Text>

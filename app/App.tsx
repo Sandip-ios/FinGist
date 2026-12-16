@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FeedScreen } from './src/components/FeedScreen';
 import { IntroSplash } from './src/components/IntroSplash';
@@ -17,10 +17,12 @@ import { TourProvider } from './src/lib/tour';
 import { NEWS_CACHE_KEY } from './src/lib/cache';
 import { ThemeModeProvider } from './src/lib/themeMode';
 import { useTheme } from './src/theme';
+import { COLUMN, setupOrientation } from './src/lib/layout';
 import { Image } from 'expo-image';
 import AsyncStorageAuto from '@react-native-async-storage/async-storage';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+setupOrientation();
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -83,7 +85,10 @@ function AppContent() {
           <FollowsProvider>
           <AlertsProvider>
             <TourProvider>
-              <FeedScreen />
+              {/* On tablets the app is a centred column; on phones the column is the full width. */}
+              <View style={{ flex: 1, backgroundColor: t.bg }}>
+                <View style={COLUMN}><FeedScreen /></View>
+              </View>
             </TourProvider>
           </AlertsProvider>
           </FollowsProvider>

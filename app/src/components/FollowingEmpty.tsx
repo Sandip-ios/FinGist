@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { fetchTrending } from '../lib/api';
 import { useOpenSearch } from '../lib/openSearch';
 import { BRAND, useTheme } from '../theme';

@@ -1,6 +1,8 @@
 import { useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Pager } from './Pager';
+import { COLUMN } from '../lib/layout';
+import { useTheme } from '../theme';
 
 /**
  * Swipe right anywhere to go back. Built on the same native pager as the category tabs: page 0 is
@@ -10,6 +12,7 @@ import { Pager } from './Pager';
  */
 export function SwipeToClose({ onClose, children }: { onClose: () => void; visible?: boolean; children: ReactNode }) {
   const closed = useRef(false);
+  const t = useTheme();
   return (
     <Pager
       initialPage={1}
@@ -21,7 +24,8 @@ export function SwipeToClose({ onClose, children }: { onClose: () => void; visib
       }}
     >
       <View key="behind" collapsable={false} style={{ flex: 1 }} />
-      <View key="content" collapsable={false} style={{ flex: 1 }}>{children}</View>
+      {/* Tablets: the screen keeps a full-width background with the content in the centred column. */}
+      <View key="content" collapsable={false} style={{ flex: 1, backgroundColor: t.bg }}><View style={COLUMN}>{children}</View></View>
     </Pager>
   );
 }

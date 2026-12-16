@@ -3,7 +3,7 @@
     "name": "FinGist",
     "slug": "fingist",
     "version": "1.2.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "fingist",
     "userInterfaceStyle": "automatic",
@@ -21,6 +21,9 @@
         ],
         "LSApplicationQueriesSchemes": [
           "whatsapp"
+        ],
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait"
         ]
       }
     },
