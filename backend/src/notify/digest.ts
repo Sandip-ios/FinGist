@@ -32,7 +32,7 @@ export function digestPrompt(kind: DigestKind, stories: DigestStory[], audience:
     'morning:india': 'Task: a "morning market mood" note for Indian investors before NSE/BSE open: the key Indian market news and the overnight global cues that matter for India.',
     'morning:global': 'Task: a "morning market mood" note on world markets: how US and European markets closed overnight and the main global market news.',
     'morning:all': 'Task: a "morning market mood" note before the Indian market opens: the main overnight global cues and the key Indian market news.',
-    market_open: 'Task: a "market open" note: how Indian markets (Sensex/Nifty) opened today and the main reason, based on the stories.',
+    market_open: 'Task: a "market open" note: how Indian markets (Sensex/Nifty) opened today and the main reason, based on the stories. Ignore how markets closed in an earlier session.',
     evening: 'Task: an "evening market wrap" after the Indian market close: how Sensex/Nifty ended today and the one or two most important stories of the day.',
     us_open: 'Task: a "Wall Street open" note: how US stocks (Dow, S&P 500, Nasdaq) opened today and the main reason, based on the stories.',
   };
@@ -54,6 +54,22 @@ export function validateDigest(body: unknown, stories: DigestStory[]): string | 
   const source = numbersIn(stories.map((s) => `${s.title} ${s.summary}`).join(' '));
   if ([...numbersIn(text)].some((n) => !source.has(n))) return null;
   return text;
+}
+
+const OPENING = /\b(open(ed|s|ing)?|early (trade|deals|trading|session)|morning (trade|deals|session)|trading (higher|lower|flat)|in trade|started|starts)\b/i;
+const CLOSING = /\b(settled?|settles|ended|ends|closed|closes|closing|finished)\b/i;
+
+/** True for a text that only reports how a session closed (e.g. yesterday's wrap), with nothing on the open. */
+export const closingOnly = (text: string) => CLOSING.test(text) && !OPENING.test(text);
+
+/** For the market-open note: drops stories that recap an earlier close instead of today's opening trade. */
+export const openingStories = (stories: DigestStory[]) => stories.filter((s) => !closingOnly(`${s.title} ${s.summary}`));
+
+/** Headline to send when the AI note can't be written: a story from the audience's own market first. */
+export function fallbackHeadline(kind: DigestKind, stories: DigestStory[], audience: Audience): string {
+  const want = kind === 'us_open' || (kind === 'morning' && audience === 'global') ? 'global' : 'india';
+  const top = (stories.find((s) => s.region === want || s.region === 'both') ?? stories[0]!).title;
+  return top.length > 170 ? `${top.slice(0, 167)}…` : top;
 }
 
 /** IST minutes since midnight and weekday (0 = Sunday). */

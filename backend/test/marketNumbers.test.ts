@@ -33,3 +33,14 @@ describe('market numbers alert', () => {
     expect(await composeNumbers({ apiKey: 'k', model: 'm' }, 'evening', stories, ask)).toBeNull();
   });
 });
+
+describe('market open numbers', () => {
+  it("ignores yesterday's closing figures", () => {
+    const st = [
+      { title: 'Markets open flat', summary: 'The Sensex fell 0.17% to settle at 84,459.91 on Tuesday. On Wednesday the Sensex opened 0.2% higher in early trade.', source: 'ET', region: 'india' },
+      { title: 'Nifty in trade', summary: 'Nifty also ended in the red.', source: 'ET', region: 'india' },
+    ];
+    expect(validateNumbers({ indices: [mv('Sensex', 'down', 0.17)], movers: [] }, st, 'market_open')).toBeNull();
+    expect(validateNumbers({ indices: [mv('Sensex', 'up', 0.2)], movers: [] }, st, 'market_open')?.indices.map(formatMove)).toEqual(['Sensex ▲0.2%']);
+  });
+});

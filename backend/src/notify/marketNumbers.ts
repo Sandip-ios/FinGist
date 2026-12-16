@@ -1,6 +1,6 @@
 import { generateJson, type GeminiConfig } from '../enrich/gemini';
 import { numbersIn } from '../enrich/validate';
-import type { DigestKind, DigestStory } from './digest';
+import { closingOnly, type DigestKind, type DigestStory } from './digest';
 
 /**
  * Compact "numbers" alerts for the market open / close notes, in the style
@@ -52,7 +52,7 @@ export const NUMBERS_SCHEMA = {
 
 export function numbersPrompt(kind: NumbersKind, stories: DigestStory[]): string {
   const what = {
-    market_open: 'How the Indian market (Sensex, Nifty 50, Bank Nifty) opened today, and the biggest stock movers.',
+    market_open: 'How the Indian market (Sensex, Nifty 50, Bank Nifty) opened today, and the biggest stock movers. Ignore figures about how markets closed in an earlier session.',
     evening: 'How the Indian market (Sensex, Nifty 50, Bank Nifty) closed today, and the biggest stock movers.',
     us_open: 'How US stocks (Dow Jones, S&P 500, Nasdaq) opened today, and the biggest stock movers.',
   }[kind];
@@ -73,6 +73,14 @@ function statedDirection(text: string, value: number): 'up' | 'down' | null {
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').replace(/\b(ltd|limited|inc|corp|corporation|plc)\.?$/i, '').trim();
 
+/** True when every sentence with this figure talks only about a close (used to keep yesterday's close out of the open alert). */
+function onlyInClosingSentences(stories: DigestStory[], value: number): boolean {
+  const text = stories.map((s) => `${s.title}. ${s.summary}`).join(' ');
+  const v = String(value).replace('.', '\\.');
+  const hits = text.split(/(?<=[.!?;])\s+/).filter((s) => new RegExp(`(^|[^\\d.])${v}(?![\\d])`).test(s.replace(/,(?=\d{3})/g, '')));
+  return hits.length > 0 && hits.every(closingOnly);
+}
+
 /** Keeps only figures that appear in the stories, for names the stories mention. Needs at least one index. */
 export function validateNumbers(raw: unknown, stories: DigestStory[], kind: NumbersKind): MarketNumbers | null {
   const out = raw as { indices?: unknown; movers?: unknown } | null;
@@ -84,7 +92,8 @@ export function validateNumbers(raw: unknown, stories: DigestStory[], kind: Numb
     const x = m as Move;
     return !!x && typeof x.name === 'string' && ['up', 'down', 'flat'].includes(x.direction) && Number.isFinite(x.value) && x.value >= 0
       && (x.unit === 'percent' || x.unit === 'points') && figures.has(String(x.value)) && (x.unit !== 'percent' || x.value < 25)
-      && (() => { const d = statedDirection(text, x.value); return !d || x.direction === d; })();
+      && (() => { const d = statedDirection(text, x.value); return !d || x.direction === d; })()
+      && (kind !== 'market_open' || !onlyInClosingSentences(stories, x.value));
   };
   const seen = new Set<string>();
   const indices = (Array.isArray(out.indices) ? out.indices : []).filter(ok).flatMap((m) => {

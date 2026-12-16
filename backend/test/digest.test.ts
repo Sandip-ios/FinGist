@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest } from '../src/notify/digest';
+import { digestDay, digestPrompt, dueDigests, fallbackHeadline, istClock, openingStories, nyClock, validateDigest } from '../src/notify/digest';
 
 // Thursday 26 Nov 2026; IST = UTC + 5:30
 const at = (istHHMM: string, date = '2026-11-26') => Date.parse(`${date}T${istHHMM}:00+05:30`);
@@ -57,5 +57,22 @@ describe('validateDigest', () => {
     expect(digestPrompt('morning', stories, 'global')).toContain('world markets');
     expect(digestPrompt('us_open', stories)).toContain('Wall Street');
     expect(digestPrompt('morning', stories)).toContain('Sensex rises 312 points');
+  });
+});
+
+describe('market open and fallback notes', () => {
+  const s = (title: string, summary: string, region = 'india') => ({ title, summary, source: 'ET', region });
+  it('drops stories that only report an earlier close from the market-open note', () => {
+    const recap = s('Sensex, Nifty end lower', 'The Sensex fell 0.17% to settle at 84,459.91 on Tuesday. Nifty also ended in the red.');
+    const open = s('Sensex opens higher', 'The Sensex rose 0.3% in early trade after closing lower on Tuesday.');
+    const other = s('Infosys shares jump on deal win', 'Infosys gained 2% on a $1 billion contract.');
+    expect(openingStories([recap, open, other])).toEqual([open, other]);
+  });
+  it('falls back to a headline from the audience market', () => {
+    const stories = [s('TSMC to build chip factory in Texas', 'x', 'global'), s('Rupee opens flat', 'y', 'india')];
+    expect(fallbackHeadline('morning', stories, 'all')).toBe('Rupee opens flat');
+    expect(fallbackHeadline('morning', stories, 'india')).toBe('Rupee opens flat');
+    expect(fallbackHeadline('morning', stories, 'global')).toBe('TSMC to build chip factory in Texas');
+    expect(fallbackHeadline('us_open', stories, 'all')).toBe('TSMC to build chip factory in Texas');
   });
 });

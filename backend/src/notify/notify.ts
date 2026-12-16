@@ -1,6 +1,6 @@
 import { categoryLabel } from '../data/labels';
 import { generateJson, type GeminiConfig } from '../enrich/gemini';
-import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, istClock, nyClock, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
+import { DIGEST_AUDIENCES, DIGEST_SCHEMA, DIGEST_SYSTEM, DIGEST_TITLES, digestDay, digestPrompt, dueDigests, fallbackHeadline, istClock, nyClock, openingStories, validateDigest, type Audience, type DigestKind, type DigestStory } from './digest';
 import { jaccard, titleTokens } from '../ingest/dedupe';
 import { recentlyFollowAlerted } from './follow';
 import { checkSameEvent, looksLikeSameEvent, SAME_EVENT_WINDOW_MS } from './sameEvent';
@@ -232,15 +232,17 @@ async function sendDigest(db: D1Database, gemini: GeminiConfig, kind: DigestKind
 }
 
 async function composeNote(gemini: GeminiConfig, kind: DigestKind, stories: DigestStory[], audience: Audience): Promise<string> {
-  try {
-    const out = (await generateJson(gemini, DIGEST_SYSTEM, digestPrompt(kind, stories, audience), DIGEST_SCHEMA)) as { body?: unknown };
-    const body = validateDigest(out?.body, stories);
-    if (body) return body;
-  } catch {
-    // fall through to the headline
+  // A note that fails the checks is asked for again before falling back to one headline.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const out = (await generateJson(gemini, DIGEST_SYSTEM, digestPrompt(kind, stories, audience), DIGEST_SCHEMA)) as { body?: unknown };
+      const body = validateDigest(out?.body, stories);
+      if (body) return body;
+    } catch {
+      // try again
+    }
   }
-  const top = stories[0]!.title;
-  return top.length > 170 ? `${top.slice(0, 167)}…` : top;
+  return fallbackHeadline(kind, stories, audience);
 }
 
 // Same India / Global rule as the home feed.
@@ -294,7 +296,8 @@ async function digestStories(db: D1Database, kind: DigestKind, now: number, audi
       )
       .bind(openAt, now)
       .all<DigestStory>();
-    return results;
+    // A story published after 9:15 can still be yesterday's closing report.
+    return openingStories(results);
   }
   // Wall Street stories published since the NYSE open (9:30 New York time) today.
   const { minutes } = nyClock(now);
