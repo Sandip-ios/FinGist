@@ -111,7 +111,8 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
     const oldest = items[items.length - 1]?.feedAt ?? items[items.length - 1]?.publishedAt ?? 0;
     if (oldest > place.feedAt && query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
   }, [place, placeDone, placeIdx, items, query]);
-  // Offered only when there is something to skip (2+ newer stories) and the reader has not reached it yet.
+  // Offered only when there is something to skip (2+ newer stories) and the reader has not moved yet:
+  // swiping to another card means they chose to read the new stories, so the pill goes away.
   const showContinue = !placeDone && placeIdx >= 2 && index < placeIdx;
 
   const remember = useCallback((s?: Story) => {
@@ -170,7 +171,9 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
     currentId.current = items[i]?.id ?? currentId.current;
     markPassed(i);
     remember(items[i]);
-    if (place && i >= placeIdx && placeIdx >= 0) setPlaceDone(true);
+    // Reached the old spot, or swiped on to read the newer stories instead: either way the offer is answered.
+    // (Also covers swiping before the old spot has loaded, so the pill never pops up mid-reading.)
+    if ((place && i >= placeIdx && placeIdx >= 0) || i !== index) setPlaceDone(true);
     // Back at the top: the newest story has now been seen.
     if (i === 0 && items[0]) topSeenId.current = items[0].id;
     if (i !== index) {
