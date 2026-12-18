@@ -21,7 +21,8 @@ import { StackedCell } from './StackedCell';
 const PAGE_SIZE = 30;
 
 /** One category's stories as full-height cards that snap one at a time; pull down on the first card to refresh. */
-export function CategoryFeed({ region, category, topSignal = 0 }: { region: RegionFilter; category: string | null; topSignal?: number }) {
+/** `visible`: this tab is the one on screen (the tabs next to it are loaded in the background). */
+export function CategoryFeed({ region, category, topSignal = 0, visible = true }: { region: RegionFilter; category: string | null; topSignal?: number; visible?: boolean }) {
   const t = useTheme();
   const [h, setH] = useState(0);
   const [index, setIndex] = useState(0);
@@ -103,7 +104,8 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
   }, [category, h, items.length, tour]);
 
   // Staying on a card for a few seconds marks it read.
-  useMarkReadAfter(h > 0 ? items[index]?.id : undefined);
+  // Only in the tab on screen: a tab loaded in the background must not mark its first story read.
+  useMarkReadAfter(h > 0 && visible ? items[index]?.id : undefined);
 
   const placeIdx = place ? items.findIndex((x) => x.id === place.id) : -1;
   // Many new stories since the break: load older pages (up to 4) until the reader's card is in the list.
@@ -143,7 +145,10 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
 
   const latestItems = useRef(items);
   latestItems.current = items;
+  // Going to the newest story ("N new stories", tab/logo tap, "Back to latest") answers the
+  // "Continue where you left off" offer too: the reader chose the new stories.
   const goTop = useCallback(() => {
+    setPlaceDone(true);
     list.current?.scrollToOffset({ offset: 0, animated: true });
     setIndex(0);
     currentId.current = items[0]?.id ?? null;
@@ -236,10 +241,10 @@ export function CategoryFeed({ region, category, topSignal = 0 }: { region: Regi
           ref={list as unknown as React.Ref<FlatList<Story>>}
           data={items}
           keyExtractor={(s: Story) => s.id}
-          extraData={index}
+          extraData={`${index}-${visible}`}
           renderItem={({ item, index: i }: { item: Story; index: number }) => (
             <StackedCard index={i} height={h} scrollY={scrollY} last={i === items.length - 1}>
-              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} active={i === index} />
+              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} active={visible && i === index} />
             </StackedCard>
           )}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}

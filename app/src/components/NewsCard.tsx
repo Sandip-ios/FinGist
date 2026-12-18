@@ -138,6 +138,16 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   // If the photo cannot load (offline, blocked), show the category design instead of an empty box.
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [story.id]);
+  // Android: a photo that finished loading while its tab was off screen can stay blank when the tab is shown.
+  // When such a card comes on screen, draw the photo once more (from the phone's cache, so it's instant).
+  const loadedHidden = useRef(false);
+  const [photoTry, setPhotoTry] = useState(0);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => { loadedHidden.current = false; setPhotoTry(0); }, [story.id]);
+  useEffect(() => {
+    if (active && loadedHidden.current) { loadedHidden.current = false; setPhotoTry((n) => n + 1); }
+  }, [active]);
   const regionLabel = story.region === 'india' ? '🇮🇳 India' : story.region === 'global' ? '🌐 Global' : '🇮🇳 India · 🌐 Global';
   const official = story.kind === 'regulator' || story.kind === 'filing';
 
@@ -153,9 +163,11 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
                 source={{ uri: story.image.url }}
                 style={[StyleSheet.absoluteFill, { backgroundColor: story.image.color ?? cat.colors[1] }]}
                 contentFit="cover"
-                transition={250}
+                transition={photoTry ? 0 : 250}
                 cachePolicy="memory-disk"
                 accessible={false}
+                key={photoTry}
+                onLoad={() => { if (!activeRef.current) loadedHidden.current = true; }}
                 onError={() => setPhotoFailed(true)}
               />
               <LinearGradient colors={['rgba(0,0,0,0.30)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.70)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />

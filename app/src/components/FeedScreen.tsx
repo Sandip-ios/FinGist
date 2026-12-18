@@ -136,7 +136,7 @@ export function FeedScreen() {
         <Pager key={`${resumeKey}-${tabs.length}`} ref={pager} initialPage={tab} onPageSelected={setTab}>
           {tabs.map((c, i) => (
             <View key={c.id ?? 'top'} collapsable={false} style={{ flex: 1 }}>
-              {Math.abs(i - tab) <= 1 ? <CategoryFeed key={`${region}-${resumeKey}`} region={region} category={c.id} topSignal={topTap.tab === i ? topTap.n : 0} /> : null}
+              {Math.abs(i - tab) <= 1 ? <CategoryFeed key={`${region}-${resumeKey}`} region={region} category={c.id} topSignal={topTap.tab === i ? topTap.n : 0} visible={i === tab} /> : null}
             </View>
           ))}
         </Pager>
