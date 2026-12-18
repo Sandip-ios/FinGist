@@ -27,9 +27,11 @@ interface Props {
   tourAnchor?: boolean;
   /** This card is the one on screen (lists pass it; a single card is always active). */
   active?: boolean;
+  /** false while the card's tab is loaded in the background (not on screen). */
+  tabVisible?: boolean;
 }
 
-function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active = true }: Props) {
+function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active = true, tabVisible = true }: Props) {
   const tour = useTour();
   const anchor = (id: 'card' | 'readMore' | 'actions' | 'cardActions') => (tourAnchor ? (r: HostInstance | null) => tour.register(id, r) : undefined);
   const t = useTheme();
@@ -140,12 +142,13 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   // If the photo cannot load (offline, blocked), show the category design instead of an empty box.
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [story.id]);
-  // Android: a photo that finished loading while its tab was off screen can stay blank when the tab is shown.
-  // When such a card comes on screen, draw the photo once more (from the phone's cache, so it's instant).
+  // Android: a photo that finished loading while its whole tab was off screen can stay blank when the tab is
+  // shown. Only for that case, draw the photo once more when the card comes on screen (from the phone's cache).
+  // Cards further down a visible tab also load early, but they draw fine and must not be redrawn (it flickered).
+  const tabVisibleRef = useRef(tabVisible);
+  tabVisibleRef.current = tabVisible;
   const loadedHidden = useRef(false);
   const [photoTry, setPhotoTry] = useState(0);
-  const activeRef = useRef(active);
-  activeRef.current = active;
   useEffect(() => { loadedHidden.current = false; setPhotoTry(0); }, [story.id]);
   useEffect(() => {
     if (active && loadedHidden.current) { loadedHidden.current = false; setPhotoTry((n) => n + 1); }
@@ -169,7 +172,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
                 cachePolicy="memory-disk"
                 accessible={false}
                 key={photoTry}
-                onLoad={() => { if (!activeRef.current) loadedHidden.current = true; }}
+                onLoad={() => { if (!tabVisibleRef.current) loadedHidden.current = true; }}
                 onError={() => setPhotoFailed(true)}
               />
               <LinearGradient colors={['rgba(0,0,0,0.30)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.70)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />

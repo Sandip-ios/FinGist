@@ -244,7 +244,7 @@ export function CategoryFeed({ region, category, topSignal = 0, visible = true }
           extraData={`${index}-${visible}`}
           renderItem={({ item, index: i }: { item: Story; index: number }) => (
             <StackedCard index={i} height={h} scrollY={scrollY} last={i === items.length - 1}>
-              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} active={visible && i === index} />
+              <NewsCard story={item} showCategory={category === null || following} tourAnchor={category === null && i === 0} active={visible && i === index} tabVisible={visible} />
             </StackedCard>
           )}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
