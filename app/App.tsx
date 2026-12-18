@@ -17,7 +17,7 @@ import { TourProvider } from './src/lib/tour';
 import { NEWS_CACHE_KEY } from './src/lib/cache';
 import { ThemeModeProvider } from './src/lib/themeMode';
 import { useTheme } from './src/theme';
-import { COLUMN, setupOrientation } from './src/lib/layout';
+import { setupOrientation, useColumnStyle } from './src/lib/layout';
 import { Image } from 'expo-image';
 import AsyncStorageAuto from '@react-native-async-storage/async-storage';
 
@@ -56,6 +56,7 @@ const IMAGE_CLEAN_KEY = 'fingist.imageCacheCleanedAt';
 
 function AppContent() {
   const t = useTheme();
+  const column = useColumnStyle();
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(t.bg).catch(() => {});
@@ -87,7 +88,7 @@ function AppContent() {
             <TourProvider>
               {/* On tablets the app is a centred column; on phones the column is the full width. */}
               <View style={{ flex: 1, backgroundColor: t.bg }}>
-                <View style={COLUMN}><FeedScreen /></View>
+                <View style={column}><FeedScreen /></View>
               </View>
             </TourProvider>
           </AlertsProvider>

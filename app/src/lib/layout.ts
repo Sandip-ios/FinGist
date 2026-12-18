@@ -6,9 +6,8 @@ import * as ScreenOrientation from 'expo-screen-orientation';
  * screen. Phones are unaffected (they are narrower than the column).
  */
 export const MAX_COLUMN = 680;
-
-/** Centred column style, used by the main screen and the full-screen sheets. */
-export const COLUMN: ViewStyle = { flex: 1, width: '100%', maxWidth: MAX_COLUMN, alignSelf: 'center' };
+/** Tablet in landscape: a wider column, and cards show the photo beside the story (see NewsCard). */
+export const MAX_COLUMN_WIDE = 1100;
 
 /** A tablet by the Android rule: the screen's shorter side is at least 600 dp. */
 export const isTabletSize = (w: number, h: number) => Math.min(w, h) >= 600;
@@ -16,7 +15,15 @@ export const isTabletSize = (w: number, h: number) => Math.min(w, h) >= 600;
 export function useLayout() {
   const { width, height } = useWindowDimensions();
   const tablet = isTabletSize(width, height);
-  return { width, height, tablet, columnW: Math.min(width, MAX_COLUMN) };
+  const wide = tablet && width > height;
+  const columnW = Math.min(width, wide ? MAX_COLUMN_WIDE : MAX_COLUMN);
+  return { width, height, tablet, wide, columnW };
+}
+
+/** Centred column style, used by the main screen and the full-screen sheets. */
+export function useColumnStyle(): ViewStyle {
+  const { columnW } = useLayout();
+  return { flex: 1, width: '100%', maxWidth: columnW, alignSelf: 'center' };
 }
 
 /**

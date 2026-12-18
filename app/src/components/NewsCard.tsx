@@ -45,10 +45,11 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   const hasRelated = related.length > 0;
   // Photo scales with the screen so the text still fits on small phones; a bit shorter when related headlines are listed.
   // Tablets: a wider column gets a taller photo and slightly larger text (see layout.ts).
-  const { tablet, columnW } = useLayout();
-  const bigText = tablet && screenH >= 900; // tall tablet screen (portrait); landscape keeps phone sizes
+  const { tablet, wide, columnW } = useLayout();
+  const bigText = tablet && (screenH >= 900 || wide); // tall portrait tablet, or landscape where the text has its own half
   const fullPhotoH = Math.round(Math.min(tablet ? Math.max(250, Math.min(360, columnW * 0.5)) : 250, Math.max(150, screenH * 0.27)));
-  const basePhotoH = story.image ? (hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH) : hasRelated ? 120 : 140;
+  // Landscape tablet: the photo sits beside the story (full card height), so it takes no height from the text.
+  const basePhotoH = wide ? 0 : story.image ? (hasRelated ? Math.max(120, Math.round(fullPhotoH * 0.7)) : fullPhotoH) : hasRelated ? 120 : 140;
 
   // "More on this story": show as many headlines (up to 3) as fit under the summary; the rest open inside the card.
   const [expanded, setExpanded] = useState(false);
@@ -76,7 +77,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   };
   // Every grouped card shows the list: if not even one headline fits, the photo gets shorter (down to MIN_PHOTO_H).
   let photoH = basePhotoH;
-  if (hasRelated && measured && rowsFor(photoH) === 0) {
+  if (!wide && hasRelated && measured && rowsFor(photoH) === 0) {
     const need = RELATED_HEAD_H + RELATED_ROW_H + (related.length > 1 ? RELATED_MORE_H : 0);
     photoH = Math.max(MIN_PHOTO_H, Math.min(basePhotoH, basePhotoH - (need - roomFor(basePhotoH))));
   }
@@ -84,7 +85,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   const listFits = hasRelated && showRows > 0;
   // Last resort (very long story on a small phone): a slim bar above the buttons opens the list instead.
   const compactBar = hasRelated && !expanded && measured && !listFits;
-  const bannerH = expanded ? 0 : photoH;
+  const bannerH = expanded || wide ? 0 : photoH;
   const layoutRef = useRef({ bannerH, compactBar });
   layoutRef.current = { bannerH, compactBar };
   const onBodyLayout = (e: LayoutChangeEvent) => {
@@ -143,9 +144,9 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   return (
     <View style={[s.page, { backgroundColor: t.bg }]}>
       {sharing.hiddenImage}
-      <View style={s.card} ref={anchor('card')} collapsable={false}>
+      <View style={[s.card, wide && s.cardWide]} ref={anchor('card')} collapsable={false}>
         {/* Photo (or category colours) with labels on top; hidden while the full list of updates is open */}
-        {!expanded && <View style={[s.banner, { height: photoH }]}>
+        {(wide || !expanded) && <View style={[s.banner, wide ? s.bannerWide : { height: photoH }]}>
           {story.image && !photoFailed ? (
             <>
               <Image
@@ -202,6 +203,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
           </View>
         </View>}
 
+        <View style={{ flex: 1 }}>
         {/* Headline, summary and labels; with the list of updates open, the card scrolls */}
         <BodyFrame expanded={expanded} style={s.body} onLayout={onBodyLayout}>
           <View onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
@@ -286,6 +288,7 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
           </Pressable>
           </View>
         </View>
+        </View>
       </View>
 
       <View style={s.below}>
@@ -347,6 +350,8 @@ const styles = (t: Theme) =>
     body: { flex: 1, paddingHorizontal: 18, paddingTop: 14, overflow: 'hidden' },
     title: { color: t.text, fontSize: 20.5, lineHeight: 27, fontWeight: '800', letterSpacing: -0.3 },
     summary: { color: t.textBody, fontSize: 16, lineHeight: 25, marginTop: 10, letterSpacing: 0.05 },
+    cardWide: { flexDirection: 'row' },
+    bannerWide: { width: '44%' },
     titleBig: { fontSize: 24, lineHeight: 31 },
     summaryBig: { fontSize: 18.5, lineHeight: 29 },
     noSummary: { color: t.textMuted, fontSize: 15, lineHeight: 22, marginTop: 10, fontStyle: 'italic' },

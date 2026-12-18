@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as StoreReview from 'expo-store-review';
 import * as WebBrowser from 'expo-web-browser';
-import { COLUMN } from '../lib/layout';
+import { useColumnStyle } from '../lib/layout';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,6 +91,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   const t = useTheme();
   const st = styles(t);
   const insets = useSafeAreaInsets();
+  const column = useColumnStyle();
   const alerts = useAlerts();
   const follows = useFollows();
   const queryClient = useQueryClient();
@@ -172,7 +173,7 @@ export function MoreSheet({ visible, onClose, onShowTour, onDismiss }: { visible
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismiss}>
       <View style={st.container}>
-      <View style={[COLUMN, { paddingBottom: insets.bottom }]}>
+      <View style={[column, { paddingBottom: insets.bottom }]}>
         <View style={st.header}>
           {page === 'alerts' ? (
             <Pressable onPress={() => pager.current?.setPage(0)} hitSlop={12} style={st.back} accessibilityLabel="Back to More">
