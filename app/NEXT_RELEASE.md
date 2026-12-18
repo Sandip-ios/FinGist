@@ -1,6 +1,19 @@
 # FinGist: next release checklist
 
-## Next update after 1.2 (e.g. 1.2.1)
+## Version 1.3 (iOS build 4, Android) — ready to build
+Store "What's new" text (App Store and Play, under 500 characters):
+
+> • Made for tablets: a clean reading layout in portrait and landscape
+> • Stories fit properly with larger text sizes
+> • Smoother pull to refresh
+> • "Continue where you left off" hides once you start reading new stories
+> • Photos load reliably in every category
+> • Bug fixes and improvements
+
+After 1.3 is live in both stores: set `APP_IOS_LATEST` and `APP_ANDROID_LATEST` to "1.3.0" in
+`backend/wrangler.toml` and run `npm run deploy` (the in-app update card then tells 1.2 users).
+
+Changes in 1.3:
 - [ ] **Continue pill fix**: ✕ now hides "Continue where you left off" in every tab and it stays hidden (it came back
       when you left a tab and returned). It is offered only for the spot from before this visit, after a break.
       Swiping to the next story, or tapping "N new stories" / the tab / the logo, also hides it in that tab
@@ -17,8 +30,7 @@
 - [ ] **Android photos in other tabs**: a photo that loaded while its tab was off screen is drawn again when
       shown (it could stay blank). A tab loaded in the background no longer marks its first story "Read".
 - [ ] New native module (expo-screen-orientation): needs a fresh EAS build (not an over-the-air update).
-- [ ] Before building: set `"version"` (e.g. "1.2.1") and iOS `"buildNumber": "4"` in `app/app.json`.
-- [ ] Optional: add a `WHATS_NEW` entry for that version in `app/src/lib/whatsNew.ts` (none = no sheet).
+- [x] Version `"1.3.0"`, iOS `"buildNumber": "4"` in `app/app.json`; `WHATS_NEW['1.3.0']` added.
 
 ## Version 1.2 (iOS build 3 and Android submitted for review, Dec 2026)
 - [ ] **Back to latest in one tap**: tap the tab you are on (e.g. Top stories) or the FinGist logo to jump to the
