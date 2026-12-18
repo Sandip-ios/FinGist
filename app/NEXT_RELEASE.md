@@ -8,7 +8,7 @@
 - [ ] **New-story count**: the feed is now in publisher-time order (server change, live after deploy). A story that
       arrives late can land above the card you are on; the "N new stories" pill now counts it too.
 - [ ] **Tablets (Android)**: the app is a centred reading column on tablets (no stretched cards), with a
-      taller photo and larger text in portrait. Tablets can rotate to landscape (wider card, photo beside the
+      taller photo and larger text in portrait, and up to 6 "More on this story" headlines before "Show more". Tablets can rotate to landscape (wider card, photo beside the
       story); phones stay in portrait.
 - [ ] **Large text setting**: the phone's text size setting still enlarges text, but at most 1.2x, so cards keep
       their summary (it was cut off on iPhones with very large text) and labels like "Theme" don't break.

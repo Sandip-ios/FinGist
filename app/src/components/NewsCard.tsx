@@ -68,12 +68,14 @@ function NewsCardImpl({ story, showCategory = true, tourAnchor = false, active =
   const measured = stackH > 0 && topH > 0;
   // Space left under the headline, summary and labels for a given photo height (body top padding 14, list top 21).
   const roomFor = (ph: number) => stackH - ph - 14 - topH - 21;
-  const wanted = Math.min(related.length, 3);
+  // Phones list up to 3 headlines; tablets have room for more before "Show more" is needed.
+  const maxRows = tablet ? 6 : 3;
+  const wanted = Math.min(related.length, maxRows);
   const rowsFor = (ph: number) => {
     if (!hasRelated || !measured) return 0;
     const fit = (withMore: boolean) => Math.floor((roomFor(ph) - RELATED_HEAD_H - (withMore ? RELATED_MORE_H : 0)) / RELATED_ROW_H);
     if (wanted === related.length && fit(false) >= wanted) return wanted;
-    return Math.max(0, Math.min(3, fit(true)));
+    return Math.max(0, Math.min(maxRows, fit(true)));
   };
   // Every grouped card shows the list: if not even one headline fits, the photo gets shorter (down to MIN_PHOTO_H).
   let photoH = basePhotoH;
