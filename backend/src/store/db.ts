@@ -142,9 +142,11 @@ export async function attachRelated<T extends { id: unknown; group?: unknown }>(
     const chunk = groups.slice(i, i + 90);
     const { results } = await db
       .prepare(
-        `SELECT id, group_id, title, source_name, url, published_at FROM stories
+        // No ORDER BY here: sorting in SQL made the database walk the whole stories table by date (millions of
+        // rows a day, over the free limit). INDEXED BY makes it read only the matching groups; sorted below.
+        `SELECT id, group_id, title, source_name, url, published_at FROM stories INDEXED BY idx_stories_group
          WHERE group_id IS NOT NULL AND group_id IN (${chunk.map(() => '?').join(',')}) AND status IN ('ready', 'related')
-         ORDER BY published_at DESC LIMIT 2000`,
+         LIMIT 2000`,
       )
       .bind(...chunk)
       .all<{ id: string; group_id: string; title: string; source_name: string; url: string; published_at: number }>();
@@ -154,6 +156,7 @@ export async function attachRelated<T extends { id: unknown; group?: unknown }>(
       byGroup.set(r.group_id, list);
     }
   }
+  for (const list of byGroup.values()) list.sort((a, b) => b.publishedAt - a.publishedAt); // newest first
   return cards.map((c) => {
     const all = (byGroup.get(c.group as string) ?? []).filter((r) => r.id !== c.id);
     return { ...c, related: all.slice(0, RELATED_MAX), relatedCount: all.length };
