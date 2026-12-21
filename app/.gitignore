@@ -44,3 +44,7 @@ yarn-error.*
 *.apk
 *.aab
 /android
+
+# Firebase config (Android push): kept on the build machine only
+google-services.json
+GoogleService-Info.plist
